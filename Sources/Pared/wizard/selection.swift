@@ -1,29 +1,31 @@
+import Algorithms
 import Foundation
 import Noora
 
 // Keep letters available during search, including j and k
 // which Noora's multi-choice prompt otherwise reserves for navigation
-func wizardSelectFeatures(options: [(id: String, label: String)]) -> [String] {
+func wizardSelectFeatures(options: [FeaturePresentation], ui: Noora) -> [String] {
   let terminal = WizardTerminal()
   let renderer = WizardRenderer()
   let output = StandardOutputPipeline()
   var selected = Set<String>()
   var searching = false
-  var query = ""
   var current = 0
-
-  func matches() -> [(id: String, label: String)] {
-    options.filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) }
+  var filtered = options
+  var query = "" {
+    didSet {
+      current = 0
+      filtered = query.isEmpty
+        ? options : options.filter { $0.wizardTitle.localizedCaseInsensitiveContains(query) }
+    }
   }
 
   func render() {
-    let filtered = matches()
     let width = WizardStyle.contentWidth
     let header =
       [
         "◉ Choose features",
-        "Space selects; Enter reviews your choices.",
-        "\(selected.count) selected across all search results",
+        "\(selected.count) selected across all searches",
       ] + (searching ? ["Search: \(query)"] : [])
     let footer =
       searching
@@ -31,34 +33,31 @@ func wizardSelectFeatures(options: [(id: String, label: String)]) -> [String] {
       : "↑/↓ move · Space select · / search · Enter review"
     let overhead = WizardStyle.wrap((header + [footer]).joined(separator: "\n"), width: width).count
     // Budget wrapped option rows as well as the panel and trailing newline
-    let optionRows = max(
-      1, filtered.lazy.map { WizardStyle.wrap("  ❯ ◉ " + $0.label, width: width).count }.max() ?? 1)
+    let optionRows = filtered.lazy.map {
+      WizardStyle.wrap("  ❯ ◉ " + $0.wizardTitle, width: width).count
+    }.max() ?? 1
     let count = max(1, ((terminal.size()?.rows ?? 21) - overhead) / optionRows)
     let start = max(0, min(current - count / 2, filtered.count - count))
     let visible = filtered.dropFirst(start).prefix(count)
     var lines = header.map { TerminalText(stringLiteral: $0) }
     if filtered.isEmpty {
-      lines.append("No matching features. Esc clears the search.")
+      lines.append("No matches. Press Esc to clear the search.")
     } else {
-      for (offset, option) in visible.enumerated() {
+      for (index, option) in visible.indexed() {
         let marker = selected.contains(option.id) ? "◉" : "○"
-        let focused = start + offset == current
-        let label = "\(focused ? "❯" : " ") \(marker) \(option.label)"
+        let focused = index == current
+        let label = "\(focused ? "❯" : " ") \(marker) \(option.wizardTitle)"
         lines.append(focused ? "  \(.primary(label))" : "  \(label)")
       }
     }
     lines.append("\(.muted(footer))")
-    renderer.render(
-      lines.map { $0.formatted(theme: WizardStyle.theme, terminal: terminal) }.joined(
-        separator: "\n"),
-      standardPipeline: output)
+    renderer.render(lines.map(ui.format).joined(separator: "\n"), standardPipeline: output)
   }
 
   terminal.withoutCursor {
     terminal.inRawMode {
       render()
       KeyStrokeListener().listen(terminal: terminal) { key in
-        let filtered = matches()
         switch key {
         case .returnKey: return .abort
         case .printable(" "):
@@ -68,16 +67,11 @@ func wizardSelectFeatures(options: [(id: String, label: String)]) -> [String] {
           }
         case .printable(let character) where searching:
           query.append(character)
-          current = 0
         case .backspace, .delete:
-          if searching && !query.isEmpty {
-            query.removeLast()
-            current = 0
-          }
+          if searching && !query.isEmpty { query.removeLast() }
         case .escape:
           searching = false
           query = ""
-          current = 0
         case .printable("/"):
           searching = true
         case .upArrowKey, .printable("k"):
@@ -92,5 +86,5 @@ func wizardSelectFeatures(options: [(id: String, label: String)]) -> [String] {
     }
   }
   renderer.render("✔ Choose features: \(selected.count) selected", standardPipeline: output)
-  return options.lazy.filter { selected.contains($0.id) }.map(\.id)
+  return selected.sorted()
 }

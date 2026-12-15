@@ -11,8 +11,8 @@ enum WizardStyle {
     selectedRowText: "FFFFFF", selectedRowBackground: "275A80")
 
   static let content = Content(
-    errorAlertTitle: "✖ Error", errorAlertRecommendedTitle: "What happens next",
-    warningAlertTitle: "! Check before continuing", warningAlertRecommendedTitle: "Details",
+    errorAlertTitle: "✖ Error", errorAlertRecommendedTitle: "Details",
+    warningAlertTitle: "! Warning", warningAlertRecommendedTitle: "Details",
     successAlertTitle: "✔ Done", successAlertRecommendedTitle: "Next steps",
     infoAlertTitle: "i Pared", infoAlertRecommendedTitle: "Details",
     choicePromptFilterTitle: "Search",
@@ -62,18 +62,22 @@ enum WizardStyle {
           if token == "\u{1B}[0m" { styles = "" } else { styles += token }
           continue
         }
+        let tokenWidth = token.displayWidth
         if token.first?.isWhitespace == true {
-          if used + token.displayWidth < width {
-            line += token
-            used += token.displayWidth
-          }
-          continue
+          if used + tokenWidth >= width { continue }
+        } else if used > 0 && used + tokenWidth > width {
+          nextLine()
         }
-        if used > 0 && used + token.displayWidth > width { nextLine() }
-        for character in token {
-          if used + character.displayWidth > width { nextLine() }
-          line.append(character)
-          used += character.displayWidth
+        if tokenWidth <= width {
+          line += token
+          used += tokenWidth
+        } else {
+          for character in token {
+            let characterWidth = character.displayWidth
+            if used + characterWidth > width { nextLine() }
+            line.append(character)
+            used += characterWidth
+          }
         }
       }
       result.append(line + "\u{1B}[0m")
@@ -132,8 +136,9 @@ final class WizardRenderer: Rendering {
         let horizontal = edge.formatted(theme: WizardStyle.theme, terminal: terminal)
         let vertical = side.formatted(theme: WizardStyle.theme, terminal: terminal)
         let focused = source.components(separatedBy: "\n").map { line in
-          if WizardStyle.plain(line).contains("❯") {
-            let text: TerminalText = "\(.primary(WizardStyle.plain(line)))"
+          let plain = WizardStyle.plain(line)
+          if plain.contains("❯") {
+            let text: TerminalText = "\(.primary(plain))"
             return text.formatted(theme: WizardStyle.theme, terminal: terminal)
           }
           return line

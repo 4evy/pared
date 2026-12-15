@@ -21,7 +21,7 @@ enum WizardInstallation {
       try validateCommand(command, target: installedExecutable)
       try validateInstallation(destination)
       guard let runningExecutable = Bundle.main.executableURL else {
-        throw CLIError("Could not locate the running Pared executable")
+        throw CLIError("Cannot locate the running Pared executable")
       }
       // App executables depend on Sparkle; install their bundled standalone CLI
       let sourceExecutable =
@@ -32,10 +32,10 @@ enum WizardInstallation {
       guard try itemType(sourceExecutable) == .typeRegular,
         files.isExecutableFile(atPath: sourceExecutable.path)
       else {
-        throw CLIError("The standalone CLI is missing or not executable: \(sourceExecutable.path)")
+        throw CLIError("Standalone CLI missing or not executable: \(sourceExecutable.path)")
       }
       guard try itemType(sourceBundle) == .typeDirectory else {
-        throw CLIError("The Pared resource bundle is missing: \(sourceBundle.path)")
+        throw CLIError("Missing Pared resource bundle: \(sourceBundle.path)")
       }
       if sourceExecutable == installedExecutable.resolvingSymlinksInPath(),
         try itemType(command) == .typeSymbolicLink
@@ -102,9 +102,9 @@ enum WizardInstallation {
             try? files.removeItem(at: backup.deletingLastPathComponent())
           }
         } catch {
-          let recovery = backup.map { " Your previous installation is safe at \($0.path)." } ?? ""
+          let recovery = backup.map { " Previous installation: \($0.path)." } ?? ""
           throw CLIError(
-            "Installation failed: \(installationError). Automatic recovery also failed: \(error).\(recovery)"
+            "Installation failed: \(installationError). Recovery failed: \(error).\(recovery)"
           )
         }
         throw CLIError(
@@ -115,7 +115,7 @@ enum WizardInstallation {
           try files.removeItem(at: backup.deletingLastPathComponent())
         } catch {
           report(
-            "Pared is installed, but its previous installation remains at \(backup.path): \(error)")
+            "Pared installed. Cannot remove the previous installation at \(backup.path): \(error)")
         }
       }
       return command
@@ -123,7 +123,7 @@ enum WizardInstallation {
       throw error
     } catch {
       throw CLIError(
-        "Could not install Pared at \(prefix.path): \(error). Choose a directory writable by your user; do not use sudo."
+        "Cannot install Pared at \(prefix.path): \(error). Choose a directory you can write to without sudo."
       )
     }
   }
@@ -155,7 +155,7 @@ enum WizardInstallation {
     let files = FileManager.default
     let path = binDirectory.standardizedFileURL.path
     guard !path.contains("\n"), !path.contains("\r"), !path.contains("\0") else {
-      throw CLIError("The PATH directory must not contain a newline, carriage return, or NUL")
+      throw CLIError("PATH entries cannot contain newlines, carriage returns, or NUL")
     }
     let quoted = "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     let line = "export PATH=\(quoted):$PATH"
@@ -167,7 +167,7 @@ enum WizardInstallation {
       }
       let existing = type == nil ? Data() : try Data(contentsOf: target)
       guard let text = String(data: existing, encoding: .utf8) else {
-        throw CLIError("Shell configuration is not UTF-8; it was not changed: \(profile.path)")
+        throw CLIError("Shell configuration unchanged (not UTF-8): \(profile.path)")
       }
       if text.components(separatedBy: .newlines).contains(line) { return }
       if type == nil {
@@ -183,7 +183,7 @@ enum WizardInstallation {
     } catch let error as CLIError {
       throw error
     } catch {
-      throw CLIError("Could not append Pared's PATH line to \(profile.path): \(error)")
+      throw CLIError("Cannot append Pared's PATH entry to \(profile.path): \(error)")
     }
   }
 
@@ -213,7 +213,7 @@ enum WizardInstallation {
       try itemType(destination.appendingPathComponent(markerName)) == .typeRegular
     else {
       throw CLIError(
-        "Refusing to replace \(destination.path): it is not managed by the Pared installer")
+        "Refusing to replace \(destination.path): the Pared installer doesn't manage it")
     }
   }
 
@@ -222,7 +222,7 @@ enum WizardInstallation {
     guard let bundle = Bundle(url: bundleURL),
       let catalog = bundle.url(forResource: "catalog", withExtension: "json"),
       FileManager.default.isReadableFile(atPath: catalog.path)
-    else { throw CLIError("The staged release is missing its readable feature catalog") }
+    else { throw CLIError("Cannot read the staged release's feature catalog") }
     let result = try await Subprocess.run(
       .path(.init(payload.appendingPathComponent(executableName).path)),
       arguments: ["features"], workingDirectory: .init(payload.path),
@@ -230,7 +230,7 @@ enum WizardInstallation {
     guard result.terminationStatus.isSuccess else {
       let detail = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
       throw CLIError(
-        "The staged Pared release could not load its resources and run features (\(result.terminationStatus))."
+        "Resource check failed: staged pared features exited with status \(result.terminationStatus)."
           + (detail.isEmpty ? "" : " \(detail)"))
     }
   }
@@ -242,7 +242,7 @@ enum WizardInstallation {
       let parent = target.deletingLastPathComponent().resolvingSymlinksInPath()
       target = parent.appendingPathComponent(target.lastPathComponent)
       guard target.path != "/nix/store", !target.path.hasPrefix("/nix/store/") else {
-        throw CLIError("Refusing to edit Nix-store-backed shell configuration: \(profile.path)")
+        throw CLIError("Refusing to edit shell configuration in the Nix store: \(profile.path)")
       }
       if try itemType(target) != .typeSymbolicLink { return target }
       let link = try FileManager.default.destinationOfSymbolicLink(atPath: target.path)
