@@ -151,7 +151,10 @@ final class GUIStore {
         || (catalog?.features[feature.id]?.description.localizedCaseInsensitiveContains(search)
           == true)
         || feature.id.localizedCaseInsensitiveContains(search)
-      return matchesSearch && featureFilter.includes(feature.id, draft: draft, saved: policy)
+      return matchesSearch
+        && featureFilter.includes(
+          feature.id, draft: draft, saved: policy,
+          status: policyExists ? featureStatuses[feature.id] : nil)
     }
   }
 
@@ -163,10 +166,23 @@ final class GUIStore {
   }
 
   func showChanges() {
+    showFeatures(matching: .changes)
+  }
+
+  func showFeatures(matching filter: GUIFeatureFilter) {
     section = .features
     search = ""
-    featureFilter = .changes
+    featureFilter = filter
     selectVisibleFeature()
+  }
+
+  func reapply(_ name: String) {
+    guard canUseSavedPolicy, !readOnly, let status = featureStatuses[name],
+      status.hasMismatch, !status.hasForcedMismatch
+    else { return }
+    perform(
+      title: "Reapplying saved settings…", command: .apply, names: [name],
+      success: "Reapplied local settings for \(presentation(name).title). Reopen affected apps.")
   }
 
   func findFeatures() {

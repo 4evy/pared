@@ -126,6 +126,19 @@ private struct DisableCommand: FeatureChangeCommand {
   static let operation = Command.disable
   static let abstract = "Disable features; save policy, profile, and MDM declarations"
   @OptionGroup var change: FeatureChangeOptions
+  @Option(
+    help: ArgumentHelp(
+      "With 'disable all', enable this feature instead; repeat to keep more", valueName: "feature"),
+    completion: .custom { _, _, _ in (try? Catalog.load().featureNames) ?? [] })
+  var keep: [String] = []
+
+  func execute() throws -> ExitStatus {
+    guard keep.isEmpty || features == ["all"] else {
+      throw ValidationError("Use --keep only with 'disable all'")
+    }
+    return try executeCommand(
+      .disable, names: features, policyURL: options.url, dryRun: dryRun, keeping: keep)
+  }
 }
 
 private struct ResetCommand: FeatureChangeCommand {
@@ -138,6 +151,8 @@ private struct ApplyCommand: PolicyCommand {
   static let operation = Command.apply
   static let abstract = "Apply policy preferences; save profile and MDM declarations"
   @OptionGroup var options: PolicyOptions
+  @OptionGroup var selection: FeatureSelection
+  var features: [String] { selection.features }
   @Flag(help: "Preview the policy without writing") var dryRun = false
 }
 

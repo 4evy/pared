@@ -6,10 +6,11 @@ struct PreferenceStatus: Codable, Identifiable {
   let key: String
   let value: Bool?
   let forced: Bool
+  let matchesPolicy: Bool?
 
   var id: Preference.ID { Preference.ID(domain: domain, key: key) }
 
-  enum CodingKeys: String, CodingKey { case domain, key, value, forced }
+  enum CodingKeys: String, CodingKey { case domain, key, value, forced, matchesPolicy }
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
@@ -17,16 +18,21 @@ struct PreferenceStatus: Codable, Identifiable {
     try container.encode(key, forKey: .key)
     try container.encode(value, forKey: .value)
     try container.encode(forced, forKey: .forced)
+    try container.encode(matchesPolicy, forKey: .matchesPolicy)
   }
 }
 
-func preferenceStatus(_ preference: Preference) -> PreferenceStatus {
+func preferenceStatus(_ preference: Preference, desired: FeatureState = .unmanaged)
+  -> PreferenceStatus
+{
   let domain = preference.domain as CFString
   let key = preference.key as CFString
   let value = CFPreferencesCopyAppValue(key, domain) as? NSNumber
   return PreferenceStatus(
     domain: preference.domain, key: preference.key,
-    value: value?.boolValue, forced: CFPreferencesAppValueIsForced(key, domain))
+    value: value?.boolValue, forced: CFPreferencesAppValueIsForced(key, domain),
+    matchesPolicy: desired == .unmanaged
+      ? nil : value.map { $0.boolValue == preference.value(for: desired) })
 }
 
 struct PreferenceAssignment {

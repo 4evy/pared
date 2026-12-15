@@ -242,6 +242,20 @@ private struct FeatureDetail: View {
         Text(note).font(.callout).foregroundStyle(.secondary)
       }
       if !feature.preferences.isEmpty {
+        if store.policyExists, let status, status.hasMismatch {
+          SettingsGroup(title: "Settings Difference") {
+            if status.hasForcedMismatch {
+              Text("A profile overrides your saved choice. Review the installed profile in System Settings.")
+            } else {
+              Text("Current preferences differ from your saved choice: \(status.desired.title).")
+              if !store.readOnly {
+                Button("Reapply Saved Choice") { store.reapply(name) }
+                  .disabled(!store.canUseSavedPolicy)
+                  .help(store.savedPolicyRequirement ?? "Apply this feature’s local preferences")
+              }
+            }
+          }
+        }
         FeaturePreferences(feature: feature, status: status, error: store.statusError)
       }
       if !feature.assetSets.isEmpty {

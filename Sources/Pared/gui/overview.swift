@@ -43,6 +43,16 @@ struct OverviewPane: View {
             downloadSetup(name).id("download-setup")
           }
           SettingsGroup(title: "On This Mac", spacing: 16) {
+            if store.policyExists && store.featureStatuses.values.contains(where: \.hasMismatch) {
+              ActionRow(
+                title: "Settings Differences",
+                description: "Some current preferences differ from your saved choices.",
+                symbol: "arrow.triangle.2.circlepath", color: .orange
+              ) {
+                Button("Review Differences") { store.showFeatures(matching: .differences) }
+              }
+              Divider().padding(.leading, 44)
+            }
             ActionRow(
               title: "Configuration Profile", description: store.profileSummary,
               symbol: "doc.badge.gearshape", color: .indigo
@@ -124,9 +134,7 @@ struct OverviewPane: View {
           ForEach(choices) { choice in
             if choice.id != choices.first?.id { Divider() }
             Button {
-              store.search = ""
-              store.featureFilter = .state(choice.state)
-              store.section = .features
+              store.showFeatures(matching: .state(choice.state))
             } label: {
               HStack(spacing: 10) {
                 Image(systemName: choice.state.symbol).font(.title3)

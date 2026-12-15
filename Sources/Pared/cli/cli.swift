@@ -5,11 +5,14 @@ struct FeatureStatus: Codable {
   let preferences: [PreferenceStatus]
   let managementRequired: Bool
   let modelAvailabilityOnly: Bool
+
+  var hasMismatch: Bool { preferences.contains { $0.matchesPolicy == false } }
+  var hasForcedMismatch: Bool { preferences.contains { $0.forced && $0.matchesPolicy == false } }
 }
 
 func executeCommand(
   _ command: Command, names requestedNames: [String], policyURL: URL?, dryRun: Bool,
-  cleanupReview: Bool = false, reviewedAssetSets: [String]? = nil
+  cleanupReview: Bool = false, reviewedAssetSets: [String]? = nil, keeping: [String] = []
 ) throws -> ExitStatus {
   let catalog = try Catalog.load()
   let url = policyURL ?? Policy.defaultURL
@@ -31,22 +34,31 @@ func executeCommand(
       throw CLIError("\(command.rawValue) requires feature names or 'all'")
     }
     policy.set(state, for: names)
+    try catalog.validateFeatureNames(keeping)
+    policy.set(.enabled, for: keeping)
   }
   switch command {
   case .status:
     let status = Dictionary(
       uniqueKeysWithValues: names.lazy.map { name in
         let feature = catalog.features[name]!
+        let desired = policy.state(name)
         return (
           name,
           FeatureStatus(
-            desired: policy.state(name), preferences: feature.preferences.map(preferenceStatus),
+            desired: desired, preferences: feature.preferences.map {
+              preferenceStatus($0, desired: desired)
+            },
             managementRequired: catalog.hasProfileControls(feature) || !feature.declarations.isEmpty,
             modelAvailabilityOnly: feature.modelAvailabilityOnly)
         )
       })
     FileHandle.standardOutput.write(try jsonData(status))
-    report("Status shows the desired policy, not enforcement. Null means no observed preference.")
+    report("Status compares observed preferences with the policy, not enforcement.")
+    let differences = names.filter { status[$0]?.hasMismatch == true }
+    if !differences.isEmpty {
+      report("Preferences differ from policy: \(differences.joined(separator: ", "))")
+    }
   case .profile: FileHandle.standardOutput.write(try profileData(policy: policy, catalog: catalog))
   case .openProfile:
     try openProfileInstallation(policy: policy, catalog: catalog)

@@ -137,8 +137,11 @@ enum GUIFeatureFilter: Hashable, CaseIterable, Identifiable {
   case all
   case state(FeatureState)
   case changes
+  case differences
 
-  static var allCases: [Self] { [.all] + FeatureState.allCases.map(Self.state) + [.changes] }
+  static var allCases: [Self] {
+    [.all] + FeatureState.allCases.map(Self.state) + [.changes, .differences]
+  }
 
   var id: Self { self }
 
@@ -147,14 +150,16 @@ enum GUIFeatureFilter: Hashable, CaseIterable, Identifiable {
     case .all: "All Features"
     case .state(let state): state.title
     case .changes: "Unsaved Changes"
+    case .differences: "Settings Differences"
     }
   }
 
-  func includes(_ name: String, draft: Policy, saved: Policy) -> Bool {
+  func includes(_ name: String, draft: Policy, saved: Policy, status: FeatureStatus?) -> Bool {
     switch self {
     case .all: true
     case .state(let state): draft.state(name) == state
     case .changes: draft.state(name) != saved.state(name)
+    case .differences: status?.hasMismatch == true
     }
   }
 }
