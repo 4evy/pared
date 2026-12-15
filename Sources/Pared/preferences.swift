@@ -61,7 +61,7 @@ func validateDownloadPreferences(policy: Policy, catalog: Catalog, names: [Strin
     let status = preferenceStatus(assignment.preference)
     if status.forced && status.value != assignment.value {
       throw CLIError(
-        "\(assignment.featureName) is forced by a management profile; update or remove that profile first"
+        "A profile overrides \(assignment.featureName). Update or remove it first."
       )
     }
   }

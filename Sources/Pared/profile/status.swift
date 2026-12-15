@@ -10,6 +10,7 @@ private struct InstalledProfile: Sendable {
   let identifier: String
   let uuid: String
   let payloadCount: Int
+  let hasLegacyDownloadPayload: Bool
 
   init(metadata: [String: Any]) throws(CLIError) {
     guard let identifier = metadata["PayloadIdentifier"] as? String,
@@ -24,8 +25,16 @@ private struct InstalledProfile: Sendable {
         throw CLIError("Device profile metadata contains an unknown payload format")
       }
       payloadCount = payloads.count
+      // Both the CLI and Nix used this payload only for loopback redirects
+      let legacyID = identifier + ".preferences.com.apple.MobileAsset"
+      hasLegacyDownloadPayload = payloads.contains {
+        $0["PayloadIdentifier"] as? String == legacyID
+          || ($0["PayloadUUID"] as? String)?.caseInsensitiveCompare(
+            "AF7975DA-1BCF-4CBF-ACAB-72C42F42BA49") == .orderedSame
+      }
     } else {
       payloadCount = 0
+      hasLegacyDownloadPayload = false
     }
   }
 }
@@ -57,8 +66,7 @@ private struct DeviceProfileListReply: Sendable {
     else {
       throw CLIError("Device profile query failed or returned an unknown format")
     }
-    // Retain only identity and count; discard unrelated profile and payload
-    // fields, including installation-source userInfo
+    // Discard unrelated fields, including installation-source userInfo
     profiles = try metadata.map(InstalledProfile.init)
   }
 }
@@ -78,7 +86,11 @@ struct ProfileInstallationStatus: Codable {
   let expectedUUID: String
   let installed: Bool
   let installedPayloadCount: Int
+  let hasLegacyDownloadPayload: Bool
   let conflictingProfileIdentifiers: [String]
+
+  static let legacyWarning =
+    "This Pared profile redirects model downloads and can delay macOS updates. Replace or remove it in System Settings before updating."
 }
 
 func reportProfileInstallation() throws -> ExitStatus {
@@ -113,8 +125,13 @@ func reportProfileInstallation() throws -> ExitStatus {
   let status = ProfileInstallationStatus(
     identifier: identifier, expectedUUID: uuid, installed: match != nil,
     installedPayloadCount: match?.payloadCount ?? 0,
+    hasLegacyDownloadPayload: match?.hasLegacyDownloadPayload ?? false,
     conflictingProfileIdentifiers: conflicts)
   FileHandle.standardOutput.write(try jsonData(status))
-  report("Installed metadata does not show policy contents or runtime enforcement.")
+  if status.hasLegacyDownloadPayload {
+    report(ProfileInstallationStatus.legacyWarning)
+    report("Generate a replacement with 'pared profile open' and your saved policy.")
+  }
+  report("Profile metadata shows neither policy contents nor enforcement.")
   return status.installed ? .success : .failure
 }

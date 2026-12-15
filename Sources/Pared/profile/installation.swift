@@ -18,5 +18,5 @@ func openProfileInstallation(policy: Policy, catalog: Catalog) throws {
   report("Opened profile installation: \(url.path)")
   report(
     "Install the new profile in System Settings. Replace any older Pared profile before updating macOS.")
-  report("Then run pared profile status to check whether the device profile is installed.")
+  report("Check installation with 'pared profile status'.")
 }
