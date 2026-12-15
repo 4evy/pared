@@ -5,71 +5,56 @@ func recoverModels(
   _ names: [String], policy: Policy, catalog: Catalog, dryRun: Bool
 ) throws -> ExitStatus {
   guard !names.isEmpty else { throw CLIError("models download requires feature names") }
-  let recoveries = try names.map { name -> ModelRecovery in
+  let downloads = try names.map { name -> ModelDownload in
     guard policy.state(name) == .enabled else {
-      throw CLIError("Enable \(name) in the selected policy before requesting its download")
+      throw CLIError("Enable \(name) in the selected policy before downloading")
     }
-    guard let recovery = catalog.features[name]!.recovery else {
+    let feature = catalog.features[name]!
+    guard let recovery = feature.recovery else {
       throw CLIError(
-        "No download subscription is available for \(name); enable it in its Apple app")
+        "No download subscription for \(name). Enable it in its Apple app.")
     }
     if let minimum = recovery.minimumOSMajorVersion,
       ProcessInfo.processInfo.operatingSystemVersion.majorVersion < minimum
     {
       throw CLIError("Recovery for \(name) requires macOS \(minimum) or newer")
     }
-    return recovery
+    return try ModelDownload(recovery, feature: feature)
   }
-  if dryRun {
-    FileHandle.standardOutput.write(try jsonData(recoveries))
-    return .success
-  }
-  try validateDownloadPreferences(policy: policy, catalog: catalog, names: names)
-  guard
-    paredAssetRuntimeIsAvailable()
-  else { throw CLIError("Cannot load UnifiedAssetFramework") }
-  let targets = catalog.assetSets(for: names, at: \.downloadAssetSets)
-  let assets = try catalog.modelAssets(targets, includingDownloadDependencies: true)
-  // An older installed Pared profile may still redirect shared MobileAsset
-  // downloads even though newly generated profiles omit those overrides
-  let managedURL = URL(fileURLWithPath: "/Library/Managed Preferences/com.apple.MobileAsset.plist")
-  if FileManager.default.fileExists(atPath: managedURL.path) {
-    guard
-      let managed = try PropertyListSerialization.propertyList(
-        from: Data(contentsOf: managedURL), format: nil) as? [String: Any]
-    else { throw CLIError("Installed download policy has an unknown format; no request sent") }
-    let blocked = assets.contains { asset in
-      managed["DownloadServerBaseURLOverride-\(asset.assetType)"] as? String
-        == "https://127.0.0.1:9/pared-blocked/"
-    }
-    guard !blocked else {
-      throw CLIError(
-        "An older Pared profile still blocks model downloads. Replace or remove it before downloading."
-      )
-    }
-  }
+  let batches = try ModelSubscriptionBatch.prepare(downloads)
+  let targets = Set(downloads.lazy.flatMap(\.native.resolvedAssetSets))
+  let assets = try catalog.modelAssets(targets.sorted(), includingDownloadDependencies: true)
   do {
     for asset in assets { try asset.validateConfiguration() }
   } catch {
     report(String(describing: error))
     return .unavailable
   }
-  for name in names {
-    let feature = catalog.features[name]!
-    let recovery = feature.recovery!
-    guard !recovery.usageAliases.isEmpty else { continue }
-    let allowed = Set(feature.downloadAssetSets)
-    // The bridge validates usage names and ENABLED values when constructing
-    // subscriptions; this check keeps alias expansion inside the catalog scope
-    for (alias, value) in recovery.usageAliases {
-      guard
-        let usages = paredResolveUsageAlias(alias, value),
-        !usages.isEmpty,
-        allowed.isSuperset(of: usages.keys)
-      else { throw CLIError("Download alias no longer matches the catalog for \(name)") }
+  if dryRun {
+    FileHandle.standardOutput.write(try jsonData(downloads.map(\.preview)))
+    return .success
+  }
+  try validateDownloadPreferences(policy: policy, catalog: catalog, names: names)
+  // Other AI profiles can still block downloads after Pared's is replaced
+  let managedURL = URL(fileURLWithPath: "/Library/Managed Preferences/com.apple.MobileAsset.plist")
+  if FileManager.default.fileExists(atPath: managedURL.path) {
+    guard
+      let managed = try PropertyListSerialization.propertyList(
+        from: Data(contentsOf: managedURL), format: nil) as? [String: Any]
+    else { throw CLIError("Installed download policy has an unknown format; no request sent") }
+    for asset in assets {
+      let key = "DownloadServerBaseURLOverride-\(asset.assetType)"
+      switch managed[key] as? String {
+      case "https://127.0.0.1:9/pared-blocked/":
+        throw CLIError("An older Pared profile blocks model downloads. Replace or remove it.")
+      case "https://127.0.0.1:9/", "https://updates.cdn-apple.com/removemacai-blocked/":
+        throw CLIError(
+          "A profile blocks \(asset.name) downloads. Check for a RemoveMacAI profile in System Settings.")
+      default: break
+      }
     }
   }
-  let batches = try ModelSubscriptionBatch.prepare(recoveries)
+  guard modelServiceAvailable() else { return .unavailable }
   for batch in batches {
     // ResetAssetSets can leave requests intact; unsubscribe first to bypass
     // Subscribe's identical-subscription shortcut when restoring our request
@@ -85,7 +70,7 @@ func recoverModels(
           .failure, message: "Subscription failed; partial changes are possible: \(error)")
       } else {
         reply.finish(
-          .success, message: "Subscription accepted; download completion is not yet known")
+          .success, message: "Subscription accepted; download completion unconfirmed")
       }
     }
     guard result == .success else { return result }

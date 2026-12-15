@@ -22,18 +22,18 @@ private func validatedNativeSubscription(
     scalarBool(type, .supportsSecureCoding) == true
   else {
     bridgeSetError(
-      error, "Required subscription initializer or secure coding interface is unavailable")
+      error, "Subscription initializer or secure coding interface unavailable")
     return nil
   }
   guard let native = initializeSubscription(type, name, sets, aliases),
     let object = native as? NSObject, object.isKind(of: type),
     hasMethod(native, "isValid:error:", .subscription)
   else {
-    bridgeSetError(error, "Required subscription validation interface is unavailable")
+    bridgeSetError(error, "Subscription validation interface unavailable")
     return nil
   }
   guard hasMethods(native, .subscriptionValues) else {
-    bridgeSetError(error, "Required subscription value interface is unavailable")
+    bridgeSetError(error, "Subscription value interface unavailable")
     return nil
   }
   // Check what will be serialized: a compatible ABI does not prove values match
@@ -67,7 +67,7 @@ public func bridgeSubscription(
   _ error: AutoreleasingUnsafeMutablePointer<NSError?>?
 ) -> ParedAssetSubscription? {
   guard bridgeNonemptyString(name), let name = (name as? NSString)?.copy() as? NSString else {
-    bridgeSetError(error, "A download subscription requires a nonempty name")
+    bridgeSetError(error, "Download subscription name cannot be empty")
     return nil
   }
   guard let sets = bridgeCopyAssetSetUsages(assetSetUsages),
@@ -75,7 +75,7 @@ public func bridgeSubscription(
     sets.count > 0 || aliases.count > 0, hasEnabledUsages(sets)
   else {
     bridgeSetError(
-      error, "A download subscription requires a name and nonempty ENABLED usages or aliases")
+      error, "Download subscription requires ENABLED usages or aliases")
     return nil
   }
   guard let manager = bridgeConfigurationManager() else {
@@ -84,7 +84,8 @@ public func bridgeSubscription(
   }
   // Apple's validator assumes valid getters and collections and misses some
   // value restrictions. Check those before it can silently drop usages
-  guard bridgeEnabledUsagesMatchConfiguration(sets, manager) else {
+  var resolvedSets = Set<String>()
+  guard bridgeEnabledUsagesMatchConfiguration(sets, manager, resolvedSets: &resolvedSets) else {
     bridgeSetError(error, "Download usages no longer permit ENABLED values")
     return nil
   }
@@ -92,16 +93,16 @@ public func bridgeSubscription(
     guard
       let resolved = bridgeResolveAliasWithManager(manager, alias as? NSString, value as? NSString),
       resolved.count > 0, hasEnabledUsages(resolved),
-      bridgeEnabledUsagesMatchConfiguration(resolved, manager)
+      bridgeEnabledUsagesMatchConfiguration(resolved, manager, resolvedSets: &resolvedSets)
     else {
-      bridgeSetError(error, "Download alias did not resolve to supported ENABLED usages")
+      bridgeSetError(error, "Download alias lacks supported ENABLED usages")
       return nil
     }
   }
   guard let native = validatedNativeSubscription(name, sets, aliases, manager, error) else {
     return nil
   }
-  return ParedAssetSubscription(native: native, name: name)
+  return ParedAssetSubscription(native: native, name: name, resolvedAssetSets: resolvedSets)
 }
 
 /// Copies caller inputs and validates the native object before sending requests

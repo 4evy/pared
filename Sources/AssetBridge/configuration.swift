@@ -11,9 +11,9 @@ func bridgeAssetSetWithManager(_ manager: AnyObject?, _ name: NSString?) -> AnyO
   return objectValue(manager, .assetSet, name)
 }
 
-func bridgeEnabledUsagesMatchConfiguration(_ sets: NSDictionary, _ manager: AnyObject)
-  -> Bool
-{
+func bridgeEnabledUsagesMatchConfiguration(
+  _ sets: NSDictionary, _ manager: AnyObject, resolvedSets: inout Set<String>
+) -> Bool {
   for (name, usages) in sets {
     guard let name = name as? NSString,
       let usages = usages as? NSDictionary,
@@ -30,6 +30,7 @@ func bridgeEnabledUsagesMatchConfiguration(_ sets: NSDictionary, _ manager: AnyO
           || (bridgeHasNonemptyStrings(values) && (values as! NSArray).contains("ENABLED"))
       else { return false }
     }
+    resolvedSets.insert(name as String)
   }
   return true
 }

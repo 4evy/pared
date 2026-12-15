@@ -41,18 +41,18 @@ public func paredFetchPublishedCatalog(
   let (bytes, response) = try await session.bytes(
     for: request, delegate: PublishedCatalogRedirects())
   guard let response = response as? HTTPURLResponse else {
-    throw catalogTransportError("Apple's catalog request returned an unsupported response")
+    throw catalogTransportError("Unsupported response from Apple's catalog")
   }
   guard !(300..<400).contains(response.statusCode) else {
-    throw catalogTransportError("Apple's catalog unexpectedly redirected the request")
+    throw catalogTransportError("Unexpected redirect from Apple's catalog")
   }
   guard response.statusCode == 200, response.expectedContentLength <= Int64(limit) else {
-    throw catalogTransportError("Apple's catalog request failed or exceeded the size limit")
+    throw catalogTransportError("Apple catalog request failed or exceeded the size limit")
   }
   var data = Data()
   for try await byte in bytes {
     guard data.count < limit else {
-      throw catalogTransportError("Apple's catalog exceeded the 32 MiB size limit")
+      throw catalogTransportError("Apple's catalog exceeded 32 MiB")
     }
     data.append(byte)
   }

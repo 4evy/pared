@@ -52,7 +52,11 @@ public final class ParedAssetSubscription: NSObject {
   @objc let name: NSString
   var native: AnyObject { _native }
 
-  init(native: AnyObject, name: NSString) {
+  /// Nonempty direct and alias demands observed during native validation
+  public let resolvedAssetSets: Set<String>
+
+  init(native: AnyObject, name: NSString, resolvedAssetSets: Set<String>) {
+    self.resolvedAssetSets = resolvedAssetSets
     _native = native
     self.name = name.copy() as! NSString
     super.init()

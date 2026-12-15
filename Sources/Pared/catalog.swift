@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 struct Preference: Decodable, Identifiable {
@@ -66,7 +67,8 @@ struct ModelRecovery: Codable {
   let name: String
   let usageAliases: [String: String]
   let assetSetUsages: [String: [String: ModelUsage]]?
-  let additionalAssetSets: [String]?
+  // Allowed dependencies vary by OS; previews include only resolved sets
+  var additionalAssetSets: [String]?
   let minimumOSMajorVersion: Int?
 }
 
@@ -83,7 +85,9 @@ struct Feature: Decodable {
     preferences.isEmpty && restrictions.isEmpty && declarations.isEmpty
   }
 
-  var downloadAssetSets: [String] { assetSets + (recovery?.additionalAssetSets ?? []) }
+  var downloadAssetSets: some Sequence<String> {
+    chain(assetSets, recovery?.additionalAssetSets ?? [])
+  }
 }
 
 struct Catalog {
@@ -159,10 +163,8 @@ struct Catalog {
     }
   }
 
-  func assetSets(
-    for names: some Sequence<String>, at keyPath: KeyPath<Feature, [String]> = \.assetSets
-  ) -> [String] {
-    Set(names.lazy.flatMap { features[$0]![keyPath: keyPath] }).sorted()
+  func assetSets(for names: some Sequence<String>) -> Set<String> {
+    Set(names.lazy.flatMap { features[$0]!.assetSets })
   }
 
   func consumers(of assetSet: String) -> [String] {
