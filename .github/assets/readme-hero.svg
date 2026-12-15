@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-labelledby="title description">
-  <title id="title">Pared — A little less AI. A little more Mac.</title>
-  <desc id="description">Pared’s burgundy and pink app icon on a soft lilac background</desc>
+  <title id="title">Pared — Manage Apple Intelligence on macOS</title>
+  <desc id="description">Choose features and remove unused models.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1">
       <stop stop-color="#fcfafc"/>
@@ -15,10 +15,10 @@
   <circle cx="1310" cy="285" r="300" fill="url(#glow)"/>
   <path d="M1080 0 985 600M1590 0 1495 600" stroke="#d6c7dc" stroke-width="1"/>
   <text x="84" y="92" fill="#26222a" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="-2">pared</text>
-  <text x="84" y="166" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="3">YOUR MAC. YOUR CALL.</text>
-  <text x="78" y="284" fill="#26222a" font-family="Arial, Helvetica, sans-serif" font-size="100" letter-spacing="-6">A little less AI.</text>
-  <text x="78" y="398" fill="#b22161" font-family="Georgia, serif" font-size="100" font-style="italic" letter-spacing="-5">A little more Mac.</text>
-  <text x="84" y="469" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="24">Choose the features you keep. Remove the models you don’t need.</text>
+  <text x="84" y="166" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="3">APPLE INTELLIGENCE</text>
+  <text x="78" y="284" fill="#26222a" font-family="Arial, Helvetica, sans-serif" font-size="100" letter-spacing="-6">Choose features.</text>
+  <text x="78" y="398" fill="#b22161" font-family="Georgia, serif" font-size="100" font-style="italic" letter-spacing="-5">Remove models.</text>
+  <text x="84" y="469" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="24">Pared keeps models shared by features you leave on or unmanaged.</text>
   <path d="M84 520H1516" stroke="#d6c7dc" stroke-width="1"/>
   <text x="84" y="560" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="16">APPLE SILICON · macOS 27+</text>
   <text x="1516" y="560" text-anchor="end" fill="#6b6470" font-family="Arial, Helvetica, sans-serif" font-size="16">FREE &amp; OPEN SOURCE</text>
