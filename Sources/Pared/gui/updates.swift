@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 import SwiftUI
 
@@ -44,13 +45,13 @@ final class GUIUpdater {
     guard Bundle.main.bundleURL.pathExtension == "app",
       !Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasPrefix("/nix/store/")
     else {
-      unavailableReason = "Update this installation with the package manager or build you used."
+      unavailableReason = "Update Pared with your package manager or rebuild it."
       return
     }
     do {
       guard let loaded = ParedMain.updateController else {
         unavailableReason =
-          "This build does not include the updater. Download the Finder app to use app updates."
+          "This build has no updater. Download the Finder app for in-app updates."
         return
       }
       try loaded.start(
@@ -93,48 +94,57 @@ struct UpdatesPane: View {
   @Bindable var store: GUIStore
 
   var body: some View {
-    GUIPage(spacing: 22) {
-      PageHeading(
-        title: "Updates & Changelog",
-        description: "Keep Pared up to date and see what’s changed.",
-        symbol: "arrow.down.circle")
-      SettingsGroup(title: "Pared \(updates.version)") {
+    GUIPage(spacing: 24, maximumWidth: 740) {
+      HStack(spacing: 12) {
+        AppMark()
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Pared \(updates.version)").font(.title.bold()).accessibilityAddTraits(.isHeader)
+          if let checked = updates.lastChecked {
+            Text("Last checked \(checked.formatted(date: .abbreviated, time: .shortened))")
+              .font(.callout).foregroundStyle(.secondary)
+          }
+        }
+        Spacer()
+        if updates.available {
+          CheckForUpdatesButton(updates: updates, store: store).controlSize(.large)
+        }
+      }
+      SettingsGroup {
         if updates.available {
           // Swift 6.2.4 crashes on actor-isolated method references in
           // Binding
           Toggle(
-            "Automatically check for updates",
             isOn: Binding(
-              get: { updates.automaticChecks }, set: { updates.setAutomaticChecks($0) }))
+              get: { updates.automaticChecks }, set: { updates.setAutomaticChecks($0) })
+          ) {
+            Text("Check for updates daily").frame(maxWidth: .infinity, alignment: .leading)
+          }
+          Divider()
           Toggle(
-            "Download and install updates automatically",
             isOn: Binding(
               get: { updates.automaticDownloads }, set: { updates.setAutomaticDownloads($0) })
-          )
+          ) {
+            Text("Download and install updates automatically")
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
           .disabled(!updates.automaticChecks)
-          Text("Updates are checked daily. Automatic installation happens when you quit Pared.")
+          Text("Automatic updates install when you quit Pared.")
             .font(.callout).foregroundStyle(.secondary)
           if store.working || store.hasChanges {
             Text(
-              "Finish the current operation and save or discard your changes before updating."
+              "Before updating, wait for any operation to finish and save or discard changes."
             )
             .font(.callout).foregroundStyle(.secondary)
-          }
-          HStack {
-            CheckForUpdatesButton(updates: updates, store: store)
-            if let checked = updates.lastChecked {
-              Text("Last checked \(checked.formatted(date: .abbreviated, time: .shortened))")
-                .font(.caption).foregroundStyle(.secondary)
-            }
           }
         } else {
           Text(updates.unavailableReason ?? "Starting the updater…")
             .foregroundStyle(.secondary).textSelection(.enabled)
         }
-        Link(
-          "Published Releases",
-          destination: URL(string: "https://github.com/4evy/pared/releases")!)
       }
+      .toggleStyle(.switch)
+      Link(
+        "Published Releases",
+        destination: URL(string: "https://github.com/4evy/pared/releases")!)
       ChangelogView()
     }
   }
@@ -161,15 +171,15 @@ private struct ChangelogView: View {
     return markdown.runs[\.presentationIntent].compactMap { intent, range in
       guard let intent, let identity = intent.components.first?.identity else { return nil }
       let content = AttributedString(markdown[range])
-      let headingLevel = intent.components.compactMap { component -> Int? in
+      let headingLevel = intent.components.firstNonNil { component -> Int? in
         guard case .header(let level) = component.kind else { return nil }
         return level
-      }.first
+      }
       if headingLevel == 1, String(content.characters) == "Changelog" { return nil }
-      let ordinal = intent.components.compactMap { component -> Int? in
+      let ordinal = intent.components.firstNonNil { component -> Int? in
         guard case .listItem(let ordinal) = component.kind else { return nil }
         return ordinal
-      }.first
+      }
       let marker = ordinal.map {
         intent.components.contains { $0.kind == .unorderedList } ? "•" : "\($0)."
       }
@@ -181,10 +191,10 @@ private struct ChangelogView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Changelog").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-      Text("Included with this build; Unreleased entries describe development changes.")
+      Text("Unreleased entries describe development changes.")
         .font(.callout).foregroundStyle(.secondary)
       if blocks.isEmpty {
-        Text("The changelog is not bundled with this build.").foregroundStyle(.secondary)
+        Text("No changelog bundled with this build.").foregroundStyle(.secondary)
       }
       ForEach(blocks) { block in
         if block.headingLevel == 2 {

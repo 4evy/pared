@@ -36,11 +36,7 @@ struct FeaturePreferences: View {
       } else if status != nil {
         ForEach(rows) { row in
           VStack(alignment: .leading, spacing: 4) {
-            LabeledContent {
-              Text(row.value)
-            } label: {
-              Text(row.title).fontWeight(.medium)
-            }
+            ValueRow(title: row.title, value: row.value)
             if row.forced {
               Label("Enforced by a management profile", systemImage: "lock")
                 .font(.caption).foregroundStyle(.secondary)
@@ -49,7 +45,7 @@ struct FeaturePreferences: View {
           .textSelection(.enabled)
         }
         Text(
-          "These values reflect mapped preferences, not complete feature availability. Relaunch affected apps after saving."
+          "These preferences don’t confirm feature availability. Relaunch affected apps after saving."
         )
         .font(.caption).foregroundStyle(.secondary)
         DisclosureGroup("Preference Details") {
@@ -64,7 +60,7 @@ struct FeaturePreferences: View {
           }
         }
       } else {
-        Text("Preferences have not been checked yet.").foregroundStyle(.secondary)
+        Text("Preferences not checked yet.").foregroundStyle(.secondary)
       }
     }
     .font(.callout)

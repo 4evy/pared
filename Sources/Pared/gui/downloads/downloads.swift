@@ -54,10 +54,16 @@ private struct DownloadFeatureRow: View {
 
   private var actions: some View {
     HStack(spacing: 16) {
-      ChoiceBadge(title: choiceTitle, highlighted: enabled)
-        .frame(width: 95)
-        .accessibilityLabel("Saved choice: \(choiceTitle == "—" ? "Not saved" : choiceTitle)")
-        .help("Your saved choice; install the profile to apply supported controls")
+      Group {
+        if store.loaded && store.policyExists {
+          ChoiceLabel(state: store.policy.state(feature.id))
+        } else {
+          Text("—").foregroundStyle(.secondary)
+        }
+      }
+      .frame(width: 95)
+      .accessibilityLabel("Saved choice: \(choiceTitle == "—" ? "Not saved" : choiceTitle)")
+      .help("Saved choice. Install the profile to apply supported controls.")
       GUIActionButton(
         store: store,
         action: enabled || !allowsEnabling
@@ -78,7 +84,7 @@ private struct DownloadFeatureRow: View {
   private var snapshotSummary: String {
     guard let asset = store.catalog?.features[feature.id]?.assetSets.first,
       let status = store.modelStatuses[asset]
-    else { return "Model status not checked yet" }
+    else { return "Model status not checked" }
     return status.summary
   }
 }

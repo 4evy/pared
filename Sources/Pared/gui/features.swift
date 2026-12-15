@@ -13,16 +13,18 @@ struct FeaturesPane: View {
   var body: some View {
     GeometryReader { geometry in
       Group {
-        if geometry.size.width >= 660 {
+        if filtered.isEmpty {
+          featureList(compact: true)
+        } else if geometry.size.width >= 660 {
           HSplitView {
-            featureList().frame(minWidth: 270, idealWidth: 300, maxWidth: 380)
+            featureList().frame(minWidth: 280, idealWidth: 320, maxWidth: 390)
             featureDetail.frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
           }
         } else if showsCompactDetail, store.selectedFeature != nil {
           VStack(spacing: 0) {
             HStack {
               Button("Features", systemImage: "chevron.left") { showsCompactDetail = false }
-                .help("Back to the feature list")
+                .help("Back to Features")
               Spacer()
             }
             .padding(12)
@@ -62,7 +64,7 @@ struct FeaturesPane: View {
   @ViewBuilder
   private var featureDetail: some View {
     if let name = store.selectedFeature, let feature = store.catalog?.features[name] {
-      FeatureDetail(store: store, name: name, feature: feature)
+      FeatureDetail(store: store, name: name, feature: feature).id(name)
     } else {
       ContentUnavailableView("Select a Feature", systemImage: "switch.2")
     }
@@ -79,8 +81,19 @@ struct FeaturesPane: View {
         .pickerStyle(.menu).labelsHidden()
         .accessibilityLabel("Filter features")
         Spacer()
-        Text(String(filtered.count)).font(.caption).foregroundStyle(.secondary)
-          .accessibilityLabel("\(filtered.count) features shown")
+        Text(String(filtered.count)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+          .accessibilityLabel(
+            filtered.count == 1 ? "1 feature shown" : "\(filtered.count) features shown")
+        Menu {
+          Text("Set All Features")
+          FeatureStateActions(store: store)
+        } label: {
+          Label("Set All Features", systemImage: "ellipsis.circle")
+        }
+        .labelStyle(.iconOnly).font(.title3)
+        .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
+        .disabled(!store.canEditChoices)
+        .help("Set all features, including hidden results")
       }
       .padding(12)
       Divider()
@@ -97,6 +110,7 @@ struct FeaturesPane: View {
           Section(group.group.rawValue) {
             ForEach(group.features) { feature in
               FeatureListRow(store: store, feature: feature).tag(feature.id)
+                .listRowSeparator(.hidden)
             }
           }
         }
@@ -111,7 +125,7 @@ struct FeaturesPane: View {
               systemImage: store.featureFilter == .changes
                 ? "checkmark.circle" : "magnifyingglass")
           } description: {
-            Text("Change the filter or search to see more features.")
+            Text("Try a different filter or search.")
           } actions: {
             Button("Show All Features") {
               store.search = ""
@@ -120,16 +134,6 @@ struct FeaturesPane: View {
           }
         }
       }
-      Divider()
-      HStack {
-        Menu("Set All Features") {
-          FeatureStateActions(store: store)
-        }
-        .disabled(!store.canEditChoices)
-        Spacer()
-        GUIActionButton(store: store, action: .discard)
-      }
-      .padding(12)
     }
   }
 }
@@ -147,12 +151,12 @@ private struct FeatureListRow: View {
         .accessibilityHidden(true)
       Text(feature.title).lineLimit(2).help(feature.title)
       Spacer(minLength: 4)
-      ChoiceBadge(title: state.title)
+      ChoiceLabel(state: state)
       if changed {
         Image(systemName: "pencil").font(.caption).accessibilityLabel("Unsaved change")
       }
     }
-    .padding(.vertical, 4)
+    .padding(.vertical, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
@@ -180,7 +184,7 @@ private struct FeatureDetail: View {
         title: presentation.title,
         description: feature.description == presentation.title ? "" : feature.description,
         symbol: presentation.symbol)
-      SettingsGroup(title: "Your choice") {
+      SettingsGroup {
         Picker(
           "Feature state",
           selection: Binding(
@@ -192,17 +196,17 @@ private struct FeatureDetail: View {
             Text(state.title).tag(state)
           }
         }
-        .pickerStyle(.segmented).labelsHidden()
+        .pickerStyle(.segmented).labelsHidden().controlSize(.large)
         .accessibilityLabel("Your choice for \(presentation.title)")
         .disabled(!store.canEditChoices)
         Text(store.draft.state(name).detail).font(.callout).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
         if !store.policyExists {
-          Text("Draft choice · save to apply")
-            .font(.caption).foregroundStyle(.secondary)
+          Text("Save to apply this choice.")
+            .font(.callout).foregroundStyle(.secondary)
         } else if store.draft.state(name) != store.policy.state(name) {
           Label(
-            "Unsaved · currently \(store.policy.state(name).title.lowercased()) in your policy",
+            "Saved choice: \(store.policy.state(name).title)",
             systemImage: "pencil"
           )
           .font(.caption).foregroundStyle(.secondary)
@@ -212,8 +216,10 @@ private struct FeatureDetail: View {
         InlineMessage(
           title: "Model availability only",
           message:
-            "This choice controls whether Pared retains these models. It does not change the feature’s settings in its Apple app.",
-          symbol: "cube")
+            "This choice affects which models Pared keeps, not the settings in Apple’s app.",
+          symbol: "cube"
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12))
       } else if hasProfileControls || requiresDeviceManagement {
         VStack(alignment: .leading, spacing: 8) {
           Label(
@@ -223,8 +229,8 @@ private struct FeatureDetail: View {
           .font(.callout.weight(.medium))
           Text(
             requiresDeviceManagement
-              ? "Restricting this feature requires supervised device management."
-              : "Save your choice, then install the updated profile in System Settings. Installed status does not confirm these controls are enforced."
+              ? "This restriction requires supervised MDM enrollment."
+              : "Save, then install the updated profile in System Settings. Installation doesn’t guarantee enforcement."
           )
           .font(.callout).foregroundStyle(.secondary)
           GUIActionButton(store: store, action: .show(.profile), title: "Review Setup")
@@ -241,20 +247,24 @@ private struct FeatureDetail: View {
       if !feature.assetSets.isEmpty {
         SettingsGroup(title: "Models Used") {
           ForEach(feature.assetSets, id: \.self) { asset in
-            VStack(alignment: .leading, spacing: 4) {
-              Text(store.modelTitle(asset)).fontWeight(.medium)
-              Text(
-                store.modelStatuses[asset]?.summary ?? "Not checked yet"
-              )
-              .font(.caption).foregroundStyle(.secondary)
+            Button {
+              store.selectedModel = asset
+              store.section = .models
+            } label: {
+              HStack {
+                Text(store.modelTitle(asset)).fontWeight(.medium)
+                Spacer()
+                Text(store.modelStatuses[asset]?.summary ?? "Not checked yet")
+                  .font(.callout).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+              }
+              .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("Show \(store.modelTitle(asset)) in Models")
           }
-          Text("Shared models remain if any known consumer is enabled or unmanaged.")
-            .font(.caption).foregroundStyle(.secondary)
-          Button("Show Models") {
-            store.selectedModel = feature.assetSets.first
-            store.section = .models
-          }
+          Text("Pared keeps shared models for features set to On or App Default.")
+            .font(.callout).foregroundStyle(.secondary)
         }
       }
       DiagnosticsDisclosure(text: store.lastDiagnostics)

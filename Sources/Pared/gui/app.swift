@@ -7,12 +7,7 @@ final class GUIAppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Load the current artwork explicitly for both app and CLI launches
-    if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
-      ?? Bundle.module.url(forResource: "icon", withExtension: "png"),
-      let icon = NSImage(contentsOf: url)
-    {
-      NSApplication.shared.applicationIconImage = icon
-    }
+    NSApplication.shared.applicationIconImage = AppMark.image
     NSApplication.shared.setActivationPolicy(.regular)
     NSApplication.shared.activate(ignoringOtherApps: true)
   }
@@ -21,7 +16,7 @@ final class GUIAppDelegate: NSObject, NSApplicationDelegate {
     if store?.busy == true {
       let alert = NSAlert()
       alert.messageText = "An operation is still running"
-      alert.informativeText = "Wait for the operation to finish before quitting Pared."
+      alert.informativeText = "Wait for it to finish before quitting Pared."
       alert.addButton(withTitle: "Keep Open")
       alert.runModal()
       return .terminateCancel
@@ -57,31 +52,27 @@ struct ParedWindow: View {
   var body: some View {
     NavigationSplitView {
       List(selection: $store.section) {
-        ForEach(GUISidebarGroup.allCases) { group in
-          if group == .primary {
-            sidebarRows(group)
-          } else {
-            Section {
-              sidebarRows(group)
-            } header: {
-              if let title = group.title { Text(title) }
-            }
-          }
+        ForEach(GUISection.allCases) { section in
+          Label(section.rawValue, systemImage: section.symbol)
+            .tag(section)
         }
       }
-      .navigationSplitViewColumnWidth(min: 160, ideal: 185, max: 240)
+      .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 240)
       .listStyle(.sidebar)
       .safeAreaInset(edge: .bottom) {
-        VStack(alignment: .leading, spacing: 6) {
-          Label(store.policyStateTitle, systemImage: store.readOnly ? "lock" : "doc")
-            .font(.callout.weight(.medium))
-            .help(store.policyURL.path)
-          if store.loaded && (store.policyExists || store.hasChanges) {
-            Text(store.choiceCounts.map(\.summary).joined(separator: " · "))
-              .font(.caption).foregroundStyle(.secondary)
+        Menu {
+          Text(store.policyURL.path)
+          ForEach(GUIAction.settings) { action in
+            GUIActionButton(store: store, action: action)
           }
+        } label: {
+          Label(store.policyURL.lastPathComponent, systemImage: store.readOnly ? "lock" : "doc")
+            .lineLimit(1).truncationMode(.middle)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .menuStyle(.borderlessButton)
+        .accessibilityLabel("Settings File")
+        .accessibilityValue(store.policyURL.lastPathComponent)
+        .help(store.policyURL.path)
         .padding()
       }
     } detail: {
@@ -90,6 +81,17 @@ struct ParedWindow: View {
           InlineMessage(
             title: "Settings unavailable", message: error,
             symbol: "exclamationmark.triangle", isError: true)
+        }
+        if store.profileStatus?.hasLegacyDownloadPayload == true {
+          HStack {
+            InlineMessage(
+              title: "Replace the old profile", message: ProfileInstallationStatus.legacyWarning,
+              symbol: "exclamationmark.triangle", isError: true)
+            if store.section != .profile {
+              GUIActionButton(store: store, action: .show(.profile), title: "Review Setup")
+            }
+          }
+          .padding(.trailing, 14)
         }
         if let notice = store.notice {
           HStack(spacing: 12) {
@@ -106,7 +108,7 @@ struct ParedWindow: View {
           InlineMessage(
             title: "Managed by Nix",
             message:
-              "Change programs.pared.features in your Nix configuration and rebuild. You can inspect models and install this policy’s profile here.",
+              "Edit programs.pared.features in Nix and rebuild. You can still inspect models and install this policy’s profile here.",
             symbol: "lock")
         }
         Group {
@@ -119,46 +121,31 @@ struct ParedWindow: View {
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        Divider()
-        HStack(spacing: 10) {
-          if store.working {
-            ProgressView().controlSize(.small).accessibilityLabel(store.activity)
-            Text(store.activity)
-              .accessibilityHidden(true)
-          } else {
-            Image(systemName: store.hasChanges ? "pencil.circle" : "doc")
-              .accessibilityHidden(true)
-            if store.hasChanges {
-              GUIActionButton(
-                store: store, action: .reviewChanges,
-                title: "Review \(store.changedNames.count) unsaved changes"
-              )
-              .buttonStyle(.link)
-            } else {
-              Text(
-                store.policyExists
-                  ? "All choices saved" : "Draft choices · save to apply")
-            }
-          }
-          Spacer(minLength: 20)
-          if store.section != .updates {
-            Menu {
-              Text(store.policyURL.path)
-              ForEach(GUIAction.settings) { action in
-                GUIActionButton(store: store, action: action)
-              }
-            } label: {
-              Label("Settings File", systemImage: "folder")
-            }
-            .menuStyle(.borderlessButton).fixedSize()
-            .help(store.policyURL.path)
-          }
-        }
-        .font(.caption).padding(.horizontal, 16).padding(.vertical, 10)
       }
       .navigationTitle((store.section ?? .overview).rawValue)
+      .navigationSubtitle(subtitle)
       .toolbar {
-        if store.section != .updates {
+        if store.working {
+          ToolbarItem {
+            ProgressView().controlSize(.small).accessibilityLabel(store.activity)
+          }
+        }
+        if store.hasChanges {
+          ToolbarItem {
+            Menu {
+              GUIActionButton(store: store, action: .reviewChanges)
+              if store.section == .features {
+                GUIActionButton(store: store, action: .refresh)
+              }
+              Divider()
+              GUIActionButton(store: store, action: .discard, role: .destructive)
+            } label: {
+              Label("Unsaved Changes", systemImage: "pencil.circle")
+            }
+            .help("Review or discard changes")
+          }
+        }
+        if store.section != .updates && !(store.section == .features && store.hasChanges) {
           ToolbarItem {
             GUIActionButton(
               store: store, action: .refresh, title: "Refresh", symbol: "arrow.clockwise"
@@ -166,11 +153,15 @@ struct ParedWindow: View {
             .labelStyle(.iconOnly).help("Refresh status (⌘R)")
           }
         }
-        if store.hasChanges || (!store.policyExists && store.section != .updates) {
+        if store.hasChanges
+          || (!store.policyExists && store.section != .updates && !store.readOnly && store.loaded)
+        {
           ToolbarItem(placement: .primaryAction) {
-            GUIActionButton(store: store, action: .save)
-              .buttonStyle(.borderedProminent)
-              .help("Save your choices and apply local settings (⌘S)")
+            GUIActionButton(
+              store: store, action: .save, title: store.section == .features ? "Save" : nil
+            )
+            .buttonStyle(.borderedProminent)
+            .help("Save choices and apply local settings (⌘S)")
           }
         }
       }
@@ -187,9 +178,13 @@ struct ParedWindow: View {
     }
   }
 
-  private func sidebarRows(_ group: GUISidebarGroup) -> some View {
-    ForEach(group.sections) { section in
-      Label(section.rawValue, systemImage: section.symbol).tag(section)
+  private var subtitle: String {
+    if store.working { return store.activity }
+    if store.hasChanges {
+      let count = store.changedNames.count
+      return count == 1 ? "1 unsaved change" : "\(count) unsaved changes"
     }
+    if store.section == .updates { return "" }
+    return store.policyStateTitle
   }
 }

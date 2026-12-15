@@ -13,7 +13,7 @@ where
   func requireSuccess() throws {
     guard terminationStatus.isSuccess else {
       throw CLIError(
-        diagnostics.isEmpty ? "The operation failed: \(terminationStatus)" : diagnostics)
+        diagnostics.isEmpty ? "Operation failed: \(terminationStatus)" : diagnostics)
     }
   }
 
@@ -79,7 +79,7 @@ actor GUICommandRunner {
       output: .data(limit: .max), error: .string(limit: .max))
     if case .signaled(let signal) = result.terminationStatus {
       throw CLIError(
-        "The operation terminated with signal \(signal)"
+        "Operation terminated by signal \(signal)"
           + (result.diagnostics.isEmpty ? "" : ": \(result.diagnostics)"))
     }
     return result

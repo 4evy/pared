@@ -1,99 +1,91 @@
 import SwiftUI
 
-struct ProfilePane: View {
-  @Bindable var store: GUIStore
+extension GUIStore {
+  var profileInstallationSuggested: Bool {
+    profileNeedsReplacement || profileStatus?.hasLegacyDownloadPayload == true
+      || profileStatus?.installed == false
+  }
 
-  private let instructions: [(title: String, detail: String)] = [
-    (
-      "Save your feature choices",
-      "Saving applies local preferences and generates the profile. Model files are handled separately."
-    ),
-    (
-      "Review and install the profile",
-      "Choose Install Profile, then complete installation in System Settings. Opening the installer does not install it."
-    ),
-    (
-      "Refresh the installation status",
-      "Use Refresh after installation. Replace the profile whenever you change a feature, including when you make it unmanaged."
-    ),
-  ]
+  var profileSummary: String {
+    if profileError != nil { return "Installation status unknown" }
+    guard let profileStatus else { return "Installation status not checked yet" }
+    if profileStatus.hasLegacyDownloadPayload {
+      return "Replace the old profile in System Settings."
+    }
+    if !profileStatus.installed { return "Not installed. Some controls require a profile." }
+    if profileNeedsReplacement { return "Installed. Check that the profile includes your changes." }
+    return "Installed"
+  }
+}
+
+struct ProfilePane: View {
+  let store: GUIStore
 
   var body: some View {
-    GUIPage {
+    GUIPage(maximumWidth: 740) {
       PageHeading(
-        title: "Finish Setup",
-        description:
-          "A profile applies supported feature controls without redirecting model downloads.",
+        title: "Configuration Profile", description: store.profileSummary,
         symbol: "doc.badge.gearshape")
-      SettingsGroup(title: "Installation") {
-        if let status = store.profileStatus {
-          Label(
-            status.installed ? "Pared profile installed" : "Pared profile not installed",
-            systemImage: status.installed ? "checkmark.seal" : "doc.badge.plus"
-          )
-          .font(.headline)
-          if status.installed {
-            Text(
-              "Replace any older Pared profile before updating macOS. Older profiles can interfere with downloads used by Software Update."
-            )
-            .font(.callout).foregroundStyle(.secondary)
-          }
-          if !status.conflictingProfileIdentifiers.isEmpty {
-            Label(
-              "Another profile uses Pared’s identity. Review it in System Settings before installing.",
-              systemImage: "exclamationmark.triangle"
-            )
-            .foregroundStyle(.secondary)
-            Text(status.conflictingProfileIdentifiers.joined(separator: "\n"))
-              .font(.caption.monospaced()).textSelection(.enabled)
-          }
-        } else if let error = store.profileError {
-          Label("Installation status unknown", systemImage: "questionmark.circle")
-            .font(.headline)
-          Text(error).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-          GUIActionButton(store: store, action: .refresh, title: "Check Again")
-        } else {
-          Text("Installation status has not been checked yet.").foregroundStyle(.secondary)
+      if let status = store.profileStatus, !status.conflictingProfileIdentifiers.isEmpty {
+        InlineMessage(
+          title: "Another profile uses Pared’s identity",
+          message: "Review it in System Settings before installing.\n"
+            + status.conflictingProfileIdentifiers.joined(separator: "\n"),
+          symbol: "exclamationmark.triangle", isError: true)
+      }
+      if let error = store.profileError {
+        InlineMessage(title: nil, message: error, symbol: "questionmark.circle", isError: true)
+      }
+      SettingsGroup(title: "Installation", spacing: 16) {
+        ActionRow(
+          title: store.policyExists && !store.hasChanges
+            ? "Feature choices saved" : "Save feature choices",
+          description:
+            "Saving applies local preferences and creates the profile. Model files stay on your Mac.",
+          symbol: store.policyExists && !store.hasChanges ? "checkmark.circle.fill" : "1.circle",
+          color: store.policyExists && !store.hasChanges ? .green : .secondary
+        ) {
+          GUIActionButton(
+            store: store, action: .chooseFeatures,
+            title: store.hasChanges ? "Edit Choices" : "Choose Features")
         }
-        if store.profileNeedsReplacement {
-          Label(
-            "Policy changed · ensure the updated profile is installed",
-            systemImage: "arrow.triangle.2.circlepath"
-          )
-          .font(.callout)
-        }
-        HStack {
+        Divider().padding(.leading, 44)
+        ActionRow(
+          title: "Install in System Settings",
+          description:
+            "Replace the profile after each change, including switches to App Default.",
+          symbol: "2.circle"
+        ) {
           GUIActionButton(store: store, action: .installProfile)
             .buttonStyle(.borderedProminent)
           GUIActionButton(store: store, action: .exportProfile, title: "Export…")
         }
         if let requirement = store.savedPolicyRequirement {
-          Text(requirement)
-            .font(.caption).foregroundStyle(.secondary)
+          Text(requirement).font(.callout).foregroundStyle(.secondary).padding(.leading, 44)
         }
-        if let checkedAt = store.profileCheckedAt {
-          HStack(spacing: 4) {
-            Text("Last checked")
-            Text(checkedAt, style: .time)
+        Divider().padding(.leading, 44)
+        ActionRow(
+          title: "Check after installation",
+          description: store.profileCheckedAt.map {
+            "Last checked \($0.formatted(date: .abbreviated, time: .shortened))"
           }
-          .font(.caption).foregroundStyle(.secondary)
+            ?? "Refresh after installation.",
+          symbol: "3.circle"
+        ) {
+          GUIActionButton(store: store, action: .refresh, title: "Check Again")
         }
       }
-      SettingsGroup(title: "Finish in System Settings", spacing: 18) {
-        ForEach(instructions.enumerated(), id: \.offset) { index, instruction in
-          step(index + 1, title: instruction.title, detail: instruction.detail)
-        }
-      }
+      Text(
+        "Installation status doesn’t confirm that the profile matches your saved choices or that macOS enforces it."
+      )
+      .font(.callout).foregroundStyle(.secondary)
       DisclosureGroup("Advanced Details") {
         VStack(alignment: .leading, spacing: 8) {
           if let status = store.profileStatus, status.installed {
             Text("\(status.installedPayloadCount) profile payloads reported.")
           }
           Text(
-            "Installed metadata does not confirm the contents match your saved choices or prove runtime enforcement."
-          )
-          Text(
-            "Apple deprecated the legacy AI restrictions in macOS 26.4. Their replacement declarations require supervised MDM enrollment. Pared generates these alongside your settings. System Settings can install the profile with forced preferences, but not the declarations."
+            "Apple deprecated the old AI restrictions in macOS 26.4. Pared generates replacement declarations alongside your settings. They require supervised MDM enrollment. System Settings installs the profile with forced preferences, not the declarations."
           )
         }
         .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
@@ -102,16 +94,4 @@ struct ProfilePane: View {
     }
   }
 
-  private func step(_ number: Int, title: String, detail: String) -> some View {
-    HStack(alignment: .top, spacing: 12) {
-      Text(String(number)).font(.headline).foregroundStyle(.secondary)
-        .frame(width: 24, height: 24)
-        .background(.quaternary, in: Circle())
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(title).fontWeight(.medium).accessibilityAddTraits(.isHeader)
-        Text(detail).font(.callout).foregroundStyle(.secondary)
-      }
-    }
-  }
 }

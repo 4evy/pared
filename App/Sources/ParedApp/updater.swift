@@ -56,7 +56,7 @@ final class SparkleUpdateController: NSObject, ParedUpdateControlling, SPUUpdate
         domain: "org.pared.updater", code: 2,
         userInfo: [
           NSLocalizedDescriptionKey:
-            "Finish the current operation and save or discard your changes before updating."
+            "Before updating, wait for any operation to finish and save or discard changes."
         ])
     }
   }

@@ -1,9 +1,24 @@
 import SwiftUI
 
+extension GUIStore {
+  var removalSummary: String {
+    if policyError != nil { return "Settings unavailable" }
+    if !loaded { return "Loading settings…" }
+    guard policyExists else { return "Save feature choices to review removal." }
+    if hasChanges { return "Save or discard changes to review removal." }
+    let count = cleanupTargets.count
+    if count == 0 { return "Saved choices keep all model sets." }
+    return count == 1
+      ? "1 model set eligible for removal"
+      : "\(count) model sets eligible for removal"
+  }
+}
+
 struct ModelsPane: View {
   @Bindable var store: GUIStore
   @GUIState private var sortOrder = [KeyPathComparator(\ModelRow.title)]
   @GUIState private var showsDownloads = false
+  @GUIState private var compact = false
 
   private var modelRows: [ModelRow] {
     (store.catalog?.assetTypes.keys.sorted() ?? []).map { asset in
@@ -18,33 +33,17 @@ struct ModelsPane: View {
   }
 
   var body: some View {
-    GUIPage {
-      PageHeading(
-        title: "Downloaded Models",
-        description:
-          "Review what can be removed, or request models for a feature you’ve enabled.",
-        symbol: "internaldrive")
-      SettingsGroup(title: "Remove Models") {
-        Label(
-          !store.policyExists
-            ? "Save your choices to review removal"
-            : store.cleanupTargets.isEmpty
-              ? "All model sets are retained by your saved choices"
-              : "\(store.cleanupTargets.count) model sets eligible for removal",
-          systemImage: store.cleanupTargets.isEmpty ? "shield" : "internaldrive"
-        )
-        .font(.headline)
-        Text(
-          "Pared removes a model set only when every consumer in its catalog is disabled. A retained set can still serve another feature."
-        )
-        .foregroundStyle(.secondary)
-        if let requirement = store.savedPolicyRequirement {
-          Text("Eligibility is based on your saved policy.")
-            .font(.caption).foregroundStyle(.secondary)
-          Text(requirement)
-            .font(.callout).foregroundStyle(.secondary)
-        }
+    GUIPage(spacing: 18, maximumWidth: 860) {
+      HStack {
+        PageHeading(
+          title: "Model Files", description: store.removalSummary, symbol: "internaldrive")
         GUIActionButton(store: store, action: .reviewRemoval, title: "Review Removal…")
+          .controlSize(.large)
+          .help(store.savedPolicyRequirement ?? "Review eligible models")
+      }
+      if let requirement = store.savedPolicyRequirement, store.policyExists && !store.hasChanges {
+        Text("Only saved choices affect eligibility. \(requirement)")
+          .font(.callout).foregroundStyle(.secondary)
       }
       if let error = store.modelsError {
         InlineMessage(
@@ -52,61 +51,73 @@ struct ModelsPane: View {
           symbol: "exclamationmark.triangle", isError: true)
       }
       VStack(alignment: .leading, spacing: 12) {
-        Text("Model Snapshots").font(.headline).accessibilityAddTraits(.isHeader)
-        Text("A snapshot is not live download progress or a measurement of reclaimed disk space.")
-          .font(.callout).foregroundStyle(.secondary)
-        if let checkedAt = store.modelsCheckedAt {
-          HStack(spacing: 4) {
-            Text("Last checked")
-            Text(checkedAt, style: .time)
+        HStack {
+          Text("Model Snapshots").font(.headline).accessibilityAddTraits(.isHeader)
+          Spacer()
+          if let checkedAt = store.modelsCheckedAt {
+            Text("Last checked \(checkedAt, style: .time)")
+              .font(.callout).foregroundStyle(.secondary)
           }
-          .font(.caption).foregroundStyle(.secondary)
         }
-        GeometryReader { geometry in
-          ScrollView(.horizontal) {
-            Table(modelRows, selection: $store.selectedModel, sortOrder: $sortOrder) {
-              TableColumn("Model", value: \.title) { row in
-                Text(row.title).help(row.title)
+        Table(modelRows, selection: $store.selectedModel, sortOrder: $sortOrder) {
+          TableColumn("Model", value: \.title) { row in
+            VStack(alignment: .leading, spacing: 2) {
+              Text(row.title)
+              if compact {
+                Text(row.snapshot).font(.callout).foregroundStyle(.secondary)
               }
-              .width(min: 120, ideal: 180, max: 260)
-              TableColumn("Snapshot", value: \.snapshot) { row in
-                Text(row.snapshot).help(row.snapshot)
-              }
-              .width(min: 150, ideal: 200, max: 280)
-              TableColumn(
-                "Reported Size", value: \.self,
-                comparator: KeyPathComparator(\ModelRow.reportedBytes)
-              ) { row in
-                Text(row.reportedSize ?? "—")
-                  .monospacedDigit()
-                  .frame(maxWidth: .infinity, alignment: .trailing)
-                  .accessibilityLabel(row.reportedSize ?? "Not available")
-              }
-              .width(min: 90, ideal: 110, max: 170)
-              TableColumn("Removal", value: \.policy)
-                .width(min: 75, ideal: 90, max: 150)
             }
-            .tableStyle(.inset(alternatesRowBackgrounds: true))
-            .frame(width: max(480, geometry.size.width), height: 210)
-            .accessibilityLabel("Model snapshots")
+            .help("\(row.title)\n\(row.snapshot)")
           }
+          .width(min: 132, ideal: 148)
+          if !compact {
+            TableColumn("Snapshot", value: \.snapshot) { row in
+              Text(row.snapshot).help(row.snapshot)
+            }
+            .width(min: 150, ideal: 165)
+          }
+          TableColumn(
+            compact ? "Size" : "Reported Size", value: \.self,
+            comparator: KeyPathComparator(\ModelRow.reportedBytes)
+          ) { row in
+            Text(row.reportedSize ?? "—")
+              .monospacedDigit()
+              .frame(maxWidth: .infinity, alignment: .trailing)
+              .accessibilityLabel(row.reportedSize ?? "Not available")
+          }
+          .width(min: 66, ideal: compact ? 68 : 96, max: 140)
+          TableColumn("Removal", value: \.policy)
+            .width(min: 72, ideal: 75, max: 120)
         }
-        .frame(height: 228)
+        // AppKit caches row heights and column widths across layout changes
+        .id(compact)
+        .tableStyle(.inset(alternatesRowBackgrounds: true))
+        .frame(height: compact ? 256 : 172)
+        .onGeometryChange(for: Bool.self) {
+          $0.size.width < 630
+        } action: {
+          compact = $0
+        }
+        .accessibilityLabel("Model snapshots")
+        Text(
+          "Pared can remove a set when every known feature that uses it is off. Sizes reflect the last check, not free space or download progress."
+        )
+        .font(.callout).foregroundStyle(.secondary)
         if let asset = store.selectedModel,
           modelRows.contains(where: { $0.id == asset })
         {
           ModelSnapshotDetail(store: store, asset: asset)
         }
       }
-      GUICard {
+      SettingsGroup {
         DisclosureGroup("Download models again", isExpanded: $showsDownloads) {
           VStack(alignment: .leading, spacing: 14) {
             Text(
-              "Enable the feature, save your choices, and install the updated profile first. Downloads continue in the background after Apple accepts the request."
+              "Turn on the feature, save, then install the updated profile. Once Apple accepts a request, models download in the background."
             )
             .foregroundStyle(.secondary)
             DownloadFeatures(store: store, allowsEnabling: false)
-            Text("For features without a download mapping, enable them in their Apple app.")
+            Text("If Pared can’t request a download, turn on the feature in its Apple app.")
               .font(.caption).foregroundStyle(.secondary)
           }
           .padding(8).frame(maxWidth: .infinity, alignment: .leading)
@@ -151,22 +162,23 @@ private struct ModelSnapshotDetail: View {
         Spacer()
         Label(
           !store.policyExists
-            ? "Policy not saved" : retainedConsumers.isEmpty ? "Eligible" : "Retained",
-          systemImage: retainedConsumers.isEmpty ? "minus.circle" : "shield"
+            ? "Policy not saved" : store.cleanupTargets.contains(asset) ? "Eligible" : "Retained",
+          systemImage: store.policyExists && store.cleanupTargets.contains(asset)
+            ? "minus.circle" : "shield"
         )
         .font(.callout).foregroundStyle(.secondary)
       }
-      LabeledContent("Snapshot", value: status?.summary ?? "Not checked yet")
+      ValueRow(title: "Snapshot", value: status?.summary ?? "Not checked yet")
       if let snapshot = status?.localSnapshot {
-        LabeledContent(
-          "Reported filesystem size",
+        ValueRow(
+          title: "Reported filesystem size",
           value: ByteCountFormatter.string(
             fromByteCount: snapshot.downloadedFilesystemBytes, countStyle: .file))
       }
       if let directories = status?.payloadDirectories {
-        LabeledContent("Local asset directories", value: String(directories.count))
+        ValueRow(title: "Local asset directories", value: String(directories.count))
       }
-      if !retainedConsumers.isEmpty {
+      if store.policyExists && !retainedConsumers.isEmpty {
         Text(
           "Retained for: "
             + retainedConsumers.map {
@@ -177,13 +189,13 @@ private struct ModelSnapshotDetail: View {
       }
       if status?.queryError != nil {
         Label(
-          "Apple could not provide a download snapshot.", systemImage: "exclamationmark.triangle"
+          "Download snapshot unavailable from Apple.", systemImage: "exclamationmark.triangle"
         )
         .font(.caption).foregroundStyle(.secondary)
       }
       if status?.inventoryError != nil {
         Label(
-          "Local asset folders could not be inspected.", systemImage: "folder.badge.questionmark"
+          "Pared couldn’t inspect local asset folders.", systemImage: "folder.badge.questionmark"
         )
         .font(.caption).foregroundStyle(.secondary)
       }
@@ -204,7 +216,7 @@ private struct ModelSnapshotDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
-      .font(.caption)
+      .font(.callout)
     }
   }
 }
@@ -222,12 +234,14 @@ struct CleanupReview: View {
   var body: some View {
     ReviewSheet(
       title: review.targets.isEmpty ? "No Supported Models to Remove" : "Remove These Models?",
-      description: "Your saved choices turn off every feature Pared knows uses these models.",
+      description: "Every known feature that uses these models is Off in your saved choices.",
       symbol: "internaldrive"
     ) {
-      GUICard(spacing: 10, padding: 16, subtle: true) {
-        ForEach(review.targets, id: \.self) { asset in
-          Label(store.modelTitle(asset), systemImage: "cube")
+      if !review.targets.isEmpty {
+        SettingsGroup(spacing: 10) {
+          ForEach(review.targets, id: \.self) { asset in
+            Label(store.modelTitle(asset), systemImage: "cube")
+          }
         }
       }
       if !review.plan.skipped.isEmpty {
@@ -239,19 +253,19 @@ struct CleanupReview: View {
               Text(asset.reason).font(.caption).foregroundStyle(.secondary)
             }
           }
-          Text("These sets will be kept. Removal applies only to the supported sets above.")
+          Text("Pared keeps these sets. Only the supported sets above can be removed.")
             .font(.callout).foregroundStyle(.secondary)
         }
       }
       Text(
-        "Pared asks macOS to remove these model files. You’ll need to download them again to use these features later. macOS may keep files that are still in use."
+        "Pared asks macOS to remove these files. macOS may keep files in use. To use these features again, download any removed models."
       )
       .foregroundStyle(.secondary)
-      Text("Canceling removal keeps your saved feature choices.")
+      Text("Canceling keeps your saved choices.")
         .font(.caption).foregroundStyle(.secondary)
       if store.profileStatus?.installed != true || store.profileNeedsReplacement {
         Label(
-          "Install the updated profile to apply supported feature controls. macOS can still download models again.",
+          "Install the updated profile to apply supported controls. macOS may still redownload models.",
           systemImage: "doc.badge.gearshape"
         )
         .font(.callout).foregroundStyle(.secondary)

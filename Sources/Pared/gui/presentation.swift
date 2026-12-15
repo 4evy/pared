@@ -15,20 +15,20 @@ extension FeatureState {
       Presentation(
         title: "On", wizardTitle: "On", symbol: "checkmark.circle",
         bulkActionTitle: "Turn All On",
-        detail: "Permit this feature and retain its models. Enabling it does not download models.")
+        detail: "Allow this feature and keep its models. Download models separately.")
     case .disabled:
       Presentation(
         title: "Off", wizardTitle: "Off", symbol: "minus.circle",
         bulkActionTitle: "Turn All Off",
         detail:
-          "Turn off the controls Pared supports. Shared models can be removed once every feature Pared knows uses them is off."
+          "Turn off supported controls. You can remove shared models only when all known features that use them are off."
       )
     case .unmanaged:
       Presentation(
         title: "App Default", wizardTitle: "Leave alone", symbol: "circle.dashed",
         bulkActionTitle: "Use App Defaults",
         detail:
-          "Stop overriding this feature’s local settings. Install the updated profile to remove Pared’s managed controls. This does not restore older setting values."
+          "Stop overriding local settings. Install the updated profile to remove Pared’s managed controls. Previous values aren’t restored."
       )
     }
   }
@@ -51,33 +51,15 @@ enum GUISection: String, CaseIterable, Identifiable {
 
   var ordinal: Int { Self.allCases.firstIndex(of: self)! + 1 }
 
-  var sidebarGroup: GUISidebarGroup {
-    switch self {
-    case .features, .models, .profile: .customize
-    case .overview: .primary
-    case .updates: .application
-    }
-  }
-
   var symbol: String {
     switch self {
-    case .overview: "house"
+    case .overview: "square.grid.2x2"
     case .features: "switch.2"
     case .models: "internaldrive"
     case .profile: "doc.badge.gearshape"
     case .updates: "arrow.down.circle"
     }
   }
-}
-
-enum GUISidebarGroup: CaseIterable, Identifiable {
-  case primary
-  case customize
-  case application
-
-  var id: Self { self }
-  var title: String? { self == .customize ? "Customize" : nil }
-  var sections: [GUISection] { GUISection.allCases.filter { $0.sidebarGroup == self } }
 }
 
 enum GUIQuickAction: Identifiable, Hashable {
@@ -110,23 +92,24 @@ enum GUIQuickAction: Identifiable, Hashable {
     case .turnOffAll:
       QuickActionPresentation(
         title: "Turn Off All Features?",
-        description: "Save every feature Pared manages as off. Downloaded models stay on your Mac.",
+        description:
+          "Set every feature Pared manages to Off and save. Downloaded models stay on your Mac.",
         confirmTitle: "Turn Off All",
-        pendingChanges: "This replaces your unsaved feature choices with all features off.")
+        pendingChanges: "This replaces all unsaved choices with Off.")
     case .turnOffAndRemoveAll:
       QuickActionPresentation(
         title: "Turn Off Features & Remove Models?",
         description:
-          "Save every feature Pared manages as off, then review all supported model groups for removal. No model files are removed at this step.",
+          "Set every feature Pared manages to Off and save. Then review all supported model sets. This step removes no files.",
         confirmTitle: "Turn Off & Review Removal",
-        pendingChanges: "This replaces your unsaved feature choices with all features off.")
+        pendingChanges: "This replaces all unsaved choices with Off.")
     case .enableFeature(let name):
       QuickActionPresentation(
         title: "Get \(featureTitle ?? name) Models?",
         description:
-          "Turn this feature on in your choices. Next, install the updated profile and request its models. Other features keep their current choices.",
+          "Turn on this feature without changing other choices. Then install the updated profile and request the models.",
         confirmTitle: "Enable & Continue",
-        pendingChanges: "Your other unsaved feature choices will also be saved.")
+        pendingChanges: "This also saves your other unsaved choices.")
     }
   }
 }
@@ -142,7 +125,6 @@ struct FeatureChoiceCount: Identifiable {
   let state: FeatureState
   let count: Int
   var id: FeatureState { state }
-  var summary: String { "\(count) \(state.title.lowercased())" }
 }
 
 struct FeaturePresentationGroup: Identifiable {

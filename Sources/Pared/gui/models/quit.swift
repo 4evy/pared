@@ -13,7 +13,7 @@ struct ModelQuitReview: View {
   var body: some View {
     ReviewSheet(
       title: "Close Model Users and Retry?",
-      description: "Removal needs attention. Review processes with selected model files open.",
+      description: "Review processes with the selected model files open.",
       symbol: "app"
     ) {
       if !review.holders.isEmpty {
@@ -35,14 +35,14 @@ struct ModelQuitReview: View {
       }
       if review.holders.isEmpty {
         Text(
-          "No holders are visible with current access. Administrator inspection can reveal system services; an empty result does not prove there are no locks."
+          "No visible processes have these files open. Administrator access may reveal system services. An empty list doesn’t rule out locks."
         )
       }
       Text(
-        "Save your work first. Force Quit terminates listed apps and services without save prompts. Unsaved work or running requests can be lost. Open files do not prove which process blocked removal."
+        "Save your work first. Force Quit stops listed apps and services without prompting. You may lose unsaved work or active requests. Open files alone don’t identify what blocked removal."
       )
       Text(
-        "Pared requests administrator access for holders owned by another account. It checks for remaining or restarted holders, then retries the reviewed removal once. Permission errors or remaining locks can still prevent confirmation."
+        "Force quitting other accounts’ processes requires administrator access. Pared rechecks for open files and retries removal once if none remain open. Permissions or locks may prevent verification."
       ).foregroundStyle(.secondary)
       Button("Inspect With Administrator Access", action: store.inspectModelHoldersAsAdministrator)
         .disabled(store.working)

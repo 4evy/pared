@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct OverviewPane: View {
@@ -14,35 +15,67 @@ struct OverviewPane: View {
 
   var body: some View {
     ScrollViewReader { proxy in
-      GUIPage(spacing: 24) {
-        PageHeading(
-          title: "Apple Intelligence",
-          description: "Keep what you use. Turn off the rest and remove its downloaded models.",
-          symbol: "switch.2")
-        if store.hasChanges { unsavedChanges }
-        choiceSummary
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16)], spacing: 16) {
-          featureActions
-          modelActions
-        }
-        if let name = preparingDownload {
-          downloadSetup(name)
-            .id("download-setup")
-        } else if store.policyExists
-          && (store.profileNeedsReplacement || store.profileStatus?.installed != true)
-        {
-          profileSetup
-        }
-        GUICard {
-          DisclosureGroup(isExpanded: $showsDownloads) {
-            downloadChoices.padding(.top, 16)
+      GUIPage(spacing: 24, maximumWidth: 760) {
+        HStack(spacing: 10) {
+          AppMark()
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Apple Intelligence").font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text(summary).foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer(minLength: 0)
+          GUIActionButton(store: store, action: .chooseFeatures)
+            .controlSize(.large).buttonStyle(.borderedProminent).fixedSize()
+          Menu {
+            GUIActionButton(store: store, action: .quick(.turnOffAll))
+              .disabled(allOff)
+            GUIActionButton(store: store, action: .quick(.turnOffAndRemoveAll), role: .destructive)
           } label: {
-            VStack(alignment: .leading, spacing: 4) {
-              Text("Use a feature again").font(.headline)
-              Text("Enable a feature and download its models.")
-                .font(.callout).foregroundStyle(.secondary)
+            Label("More Feature Actions", systemImage: "ellipsis.circle")
+          }
+          .labelStyle(.iconOnly).font(.title2)
+          .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .help("More feature actions")
+        }
+        if store.loaded {
+          choiceSummary
+          if let name = preparingDownload {
+            downloadSetup(name).id("download-setup")
+          }
+          SettingsGroup(title: "On This Mac", spacing: 16) {
+            ActionRow(
+              title: "Configuration Profile", description: store.profileSummary,
+              symbol: "doc.badge.gearshape", color: .indigo
+            ) {
+              GUIActionButton(store: store, action: .show(.profile), title: "Setup Details")
+              if preparingDownload == nil && store.policyExists
+                && store.profileInstallationSuggested
+              {
+                GUIActionButton(store: store, action: .installProfile)
+              }
+            }
+            Divider().padding(.leading, 44)
+            ActionRow(
+              title: "Model Files", description: store.removalSummary,
+              symbol: "internaldrive", color: .blue
+            ) {
+              GUIActionButton(store: store, action: .show(.models), title: "Model Details")
+              if store.policyExists && !store.cleanupTargets.isEmpty {
+                GUIActionButton(store: store, action: .reviewRemoval, title: "Review Removal…")
+                  .help(store.savedPolicyRequirement ?? "Review eligible models")
+              }
             }
           }
+          SettingsGroup {
+            DisclosureGroup(isExpanded: $showsDownloads) {
+              downloadChoices.padding(.top, 12)
+            } label: {
+              Label("Download Models by Feature", systemImage: "arrow.down.circle")
+                .font(.headline)
+            }
+          }
+        } else if store.policyError != nil {
+          GUIActionButton(store: store, action: .openSettings)
         }
       }
       .onChange(of: preparingDownload) { _, name in
@@ -55,80 +88,64 @@ struct OverviewPane: View {
     }
   }
 
+  private var summary: String {
+    if store.policyError != nil { return "Open a valid settings file to continue." }
+    if !store.loaded { return "Loading choices…" }
+    if store.hasChanges { return "Feature counts include unsaved changes." }
+    if !store.policyExists { return "All features start at Off. Save to apply these choices." }
+    return "Check individual features for current Mac settings."
+  }
+
   private var choiceSummary: some View {
-    GUICard {
-      Text(
-        store.policyExists
-          ? (store.hasChanges ? "Your draft choices" : "Your saved choices")
-          : "Start with your choices"
-      )
-      .font(.headline).accessibilityAddTraits(.isHeader)
-      if store.loaded && store.policyError == nil {
-        HStack(spacing: 0) {
-          ForEach(store.choiceCounts) { choice in
-            let state = choice.state
-            if state != FeatureState.allCases.first { Divider().frame(height: 36) }
-            VStack(alignment: .leading, spacing: 4) {
-              Text(String(choice.count))
-                .font(.title2.weight(.semibold)).monospacedDigit()
-              Label(state.title, systemImage: state.symbol)
-                .font(.callout).foregroundStyle(.secondary)
+    let choices = store.choiceCounts
+    return SettingsGroup {
+      HStack(spacing: 28) {
+        Chart {
+          ForEach(choices) { choice in
+            ForEach(0..<choice.count, id: \.self) { _ in
+              SectorMark(angle: .value("Features", 1), innerRadius: .ratio(0.78), angularInset: 1)
+                .cornerRadius(3)
+                .foregroundStyle(choice.state.color.gradient)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+          }
+        }
+        .frame(width: 144, height: 144)
+        .overlay {
+          VStack(spacing: 0) {
+            Text(String(store.features.count)).font(.largeTitle.bold()).monospacedDigit()
+            Text("Features").font(.callout).foregroundStyle(.secondary)
           }
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(store.features.count) features")
         .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel("Feature choices")
-        .accessibilityValue(
-          store.choiceCounts.map(\.summary).joined(separator: ", "))
-        Text(
-          store.policyExists
-            ? "Saved choices and installed controls are separate. Check Setup after making changes."
-            : "All choices start off. Nothing changes on your Mac until you save."
-        )
-        .font(.caption).foregroundStyle(.secondary)
-      } else {
-        Text(
-          store.policyError == nil
-            ? "Loading your choices…" : "Open a valid settings file to see your choices."
-        )
-        .font(.callout).foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        VStack(spacing: 0) {
+          ForEach(choices) { choice in
+            if choice.id != choices.first?.id { Divider() }
+            Button {
+              store.search = ""
+              store.featureFilter = .state(choice.state)
+              store.section = .features
+            } label: {
+              HStack(spacing: 10) {
+                Image(systemName: choice.state.symbol).font(.title3)
+                  .foregroundStyle(choice.state.color).frame(width: 22)
+                Text(choice.state.title).fontWeight(.medium)
+                Spacer()
+                Text(String(choice.count)).font(.title3.weight(.semibold)).monospacedDigit()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+              }
+              .frame(minHeight: 46).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show features set to \(choice.state.title)")
+            .accessibilityValue(String(choice.count))
+            .help("Show features set to \(choice.state.title)")
+          }
+        }
       }
-    }
-  }
-
-  private var featureActions: some View {
-    OverviewActionCard(
-      title: "Choose what stays on",
-      description:
-        "Keep the features you use and turn off the rest.",
-      symbol: "switch.2"
-    ) {
-      GUIActionButton(store: store, action: .chooseFeatures)
-        .buttonStyle(.borderedProminent)
-      GUIActionButton(store: store, action: .quick(.turnOffAll))
-        .disabled(allOff)
-    }
-  }
-
-  private var modelActions: some View {
-    OverviewActionCard(
-      title: "Remove unwanted models",
-      description:
-        "Shared models stay while another feature needs them.",
-      symbol: "internaldrive"
-    ) {
-      GUIActionButton(store: store, action: .reviewRemoval, title: "Remove Unused…")
-        .help(store.savedPolicyRequirement ?? "Review models no enabled feature needs")
-      Menu("More") {
-        GUIActionButton(store: store, action: .show(.models), title: "Model Details")
-        GUIActionButton(
-          store: store, action: .quick(.turnOffAndRemoveAll), title: "Turn Off & Remove All…",
-          role: .destructive)
-      }
-      .fixedSize()
+      .padding(.vertical, 6)
     }
   }
 
@@ -137,22 +154,9 @@ struct OverviewPane: View {
       && store.features.allSatisfy { store.policy.state($0.id) == .disabled }
   }
 
-  private var unsavedChanges: some View {
-    GUICard(padding: 14, subtle: true) {
-      Label("\(store.changedNames.count) unsaved changes", systemImage: "pencil.circle")
-      HStack {
-        GUIActionButton(store: store, action: .reviewChanges, title: "Review")
-        GUIActionButton(store: store, action: .discard, title: "Discard")
-        Spacer()
-        GUIActionButton(store: store, action: .save)
-      }
-    }
-    .font(.callout)
-  }
-
   private var downloadChoices: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Downloads continue in the background after Apple accepts the request.")
+      Text("Once Apple accepts a request, models download in the background.")
         .font(.callout).foregroundStyle(.secondary)
       DownloadFeatures(store: store)
       if store.working || store.hasChanges || !store.loaded,
@@ -165,94 +169,26 @@ struct OverviewPane: View {
     }
   }
 
-  private var profileSetup: some View {
-    GUICard(padding: 16, subtle: true) {
-      Label("Finish Setup", systemImage: "gearshape")
-        .font(.headline).accessibilityAddTraits(.isHeader)
-      Text("macOS needs a profile to apply some feature controls.")
-        .font(.callout).foregroundStyle(.secondary)
-      HStack {
-        GUIActionButton(store: store, action: .installProfile)
-        GUIActionButton(store: store, action: .show(.profile), title: "Setup Details")
-          .buttonStyle(.link)
-      }
-      Text("Complete installation in System Settings, then refresh Pared.")
-        .font(.caption).foregroundStyle(.secondary)
-    }
-  }
-
   private func downloadSetup(_ name: String) -> some View {
-    GUICard(spacing: 16, padding: 16, subtle: true) {
+    SettingsGroup(spacing: 16) {
       Text("Get \(store.presentation(name).title) Ready")
         .font(.headline).accessibilityAddTraits(.isHeader)
-      OverviewActionRow(
+      ActionRow(
         title: "Install the Updated Profile",
-        description: "Complete installation in System Settings so the models can download.",
+        description: "Finish installing in System Settings to allow downloads.",
         symbol: "1.circle"
       ) {
-        GUIActionButton(store: store, action: .installProfile, fillsWidth: true)
+        GUIActionButton(store: store, action: .installProfile)
           .buttonStyle(.borderedProminent)
       }
-      OverviewActionRow(
+      ActionRow(
         title: "Download the Models",
         description:
-          "Return here after installing. An older Pared profile can still block downloads.",
+          "Return here after installation. Older Pared profiles can block downloads.",
         symbol: "2.circle"
       ) {
         GUIActionButton(
-          store: store, action: .download(name), title: "Download Models", fillsWidth: true)
-      }
-    }
-  }
-}
-
-private struct OverviewActionCard<Actions: View>: View {
-  let title: String
-  let description: String
-  let symbol: String
-  @ViewBuilder var actions: () -> Actions
-
-  var body: some View {
-    GUICard(spacing: 16) {
-      Label(title, systemImage: symbol)
-        .font(.headline).accessibilityAddTraits(.isHeader)
-      Text(description).font(.callout).foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: 10, content: actions)
-        .controlSize(.large)
-    }
-  }
-}
-
-private struct OverviewActionRow<Actions: View>: View {
-  let title: String
-  let description: String
-  let symbol: String
-  @ViewBuilder var actions: () -> Actions
-
-  var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .top, spacing: 16) {
-        heading.frame(minWidth: 220)
-        Spacer(minLength: 12)
-        VStack(spacing: 10, content: actions).frame(width: 190)
-      }
-      VStack(alignment: .leading, spacing: 12) {
-        heading
-        VStack(spacing: 10, content: actions).frame(maxWidth: .infinity)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var heading: some View {
-    HStack(alignment: .top, spacing: 16) {
-      Image(systemName: symbol).font(.title2).foregroundStyle(.secondary)
-        .frame(width: 28).accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 6) {
-        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-        Text(description).font(.callout).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+          store: store, action: .download(name), title: "Download Models")
       }
     }
   }
@@ -266,7 +202,7 @@ struct QuickActionReview: View {
     let copy = action.review(featureTitle: action.featureName.map { store.presentation($0).title })
     ReviewSheet(title: copy.title, description: copy.description, symbol: "switch.2") {
       Text(
-        "Saving applies the local settings Pared supports. You’ll also need to install the updated profile in System Settings. Some features require device management to fully restrict them."
+        "Saving applies supported local settings. Install the updated profile in System Settings. Full restrictions on some features require device management."
       )
       .foregroundStyle(.secondary)
       if store.hasChanges {

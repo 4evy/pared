@@ -1,3 +1,4 @@
+import Algorithms
 import AppKit
 import Observation
 import UniformTypeIdentifiers
@@ -12,6 +13,7 @@ struct GUIIssue: Identifiable {
 @Observable
 final class GUIStore {
   let catalog: Catalog?
+  let features: [FeaturePresentation]
   private let runner: GUICommandRunner
   var section: GUISection? = .overview
   var selectedFeature: String? = "writingTools"
@@ -55,14 +57,13 @@ final class GUIStore {
       catalog = nil
       policyError = String(describing: error)
     }
-  }
-
-  var features: [FeaturePresentation] {
-    catalog?.presentations ?? []
+    features = catalog?.presentations ?? []
   }
 
   var choiceCounts: [FeatureChoiceCount] {
-    let counts = Dictionary(grouping: features, by: { draft.state($0.id) }).mapValues(\.count)
+    let counts = features.reduce(into: [FeatureState: Int]()) { counts, feature in
+      counts[draft.state(feature.id), default: 0] += 1
+    }
     return FeatureState.allCases.map {
       FeatureChoiceCount(state: $0, count: counts[$0, default: 0])
     }
@@ -133,12 +134,12 @@ final class GUIStore {
   }
 
   var savedPolicyRequirement: String? {
-    if policyError != nil { return "Open a valid settings file to continue." }
-    if !loaded { return "Loading your settings…" }
-    if busy { return "Wait for the current operation to finish." }
-    if refreshing { return "Checking the current status…" }
-    if !policyExists { return "Save your choices to continue." }
-    if hasChanges { return "Save or discard your pending changes first." }
+    if policyError != nil { return "Open a valid settings file." }
+    if !loaded { return "Loading settings…" }
+    if busy { return "Wait for the operation to finish." }
+    if refreshing { return "Checking status…" }
+    if !policyExists { return "Save your choices first." }
+    if hasChanges { return "Save or discard changes first." }
     return nil
   }
 
@@ -155,8 +156,9 @@ final class GUIStore {
   }
 
   func selectVisibleFeature() {
-    if !filteredFeatures.contains(where: { $0.id == selectedFeature }) {
-      selectedFeature = filteredFeatures.first?.id
+    let visible = filteredFeatures
+    if !visible.contains(where: { $0.id == selectedFeature }) {
+      selectedFeature = featureGroups.first?.features.first?.id
     }
   }
 
@@ -262,9 +264,8 @@ final class GUIStore {
     do {
       let result = try await runner.run(.models, policyURL: queryURL)
       if result.standardOutput.isEmpty { try result.requireSuccess() }
-      modelStatuses = Dictionary(
-        try result.decode([ModelStatus].self).map { ($0.assetSet, $0) },
-        uniquingKeysWith: { first, _ in first })
+      modelStatuses = try result.decode([ModelStatus].self)
+        .keyed(by: \.assetSet, resolvingConflictsWith: { _, first, _ in first })
       modelsError = nil
     } catch {
       modelStatuses = [:]
@@ -275,14 +276,14 @@ final class GUIStore {
 
   private func verifyPolicyUnchanged() throws {
     guard let catalog, loaded, policyError == nil else {
-      throw CLIError("Load a valid policy before continuing")
+      throw CLIError("Open a valid settings file.")
     }
     let exists = FileManager.default.fileExists(atPath: policyURL.path)
     let current = try Policy.load(
       policyURL, explicit: policyURL != Policy.defaultURL, catalog: catalog)
     guard exists == policyExists, current == policy else {
       throw CLIError(
-        "This policy changed outside the app. Discard your pending edits and refresh before continuing."
+        "The policy changed outside Pared. Discard unsaved changes and refresh."
       )
     }
   }
@@ -323,10 +324,10 @@ final class GUIStore {
       } catch {
         lastDiagnostics = diagnostics.joined(separator: "\n\n")
         issue = GUIIssue(
-          title: "Settings could not be fully saved",
+          title: "Couldn’t save all settings",
           message: String(describing: error)
             + (beganSaving
-              ? "\n\nEarlier changes may have succeeded. Check the saved policy before retrying."
+              ? "\n\nSome changes may have been saved. Check the policy before retrying."
               : ""))
         if beganSaving {
           profileNeedsReplacement = true
@@ -391,7 +392,7 @@ final class GUIStore {
     guard hasChanges else { return true }
     let alert = NSAlert()
     alert.messageText = "Discard unsaved changes?"
-    alert.informativeText = "Your feature choices have not been saved."
+    alert.informativeText = "You’ll lose your unsaved feature choices."
     alert.addButton(withTitle: "Keep Editing")
     alert.addButton(withTitle: "Discard Changes")
     return alert.runModal() == .alertSecondButtonReturn
@@ -402,7 +403,7 @@ final class GUIStore {
     perform(
       title: "Opening profile installer…", command: .openProfile,
       success:
-        "Finish installing the profile in System Settings, then refresh to check its installation.")
+        "Finish installing in System Settings, then refresh Pared.")
   }
 
   func exportProfile() {
@@ -415,13 +416,13 @@ final class GUIStore {
     do {
       try verifyPolicyUnchanged()
       guard url.resolvingSymlinksInPath() != policyURL.resolvingSymlinksInPath() else {
-        throw CLIError("Choose a different destination to preserve your policy file.")
+        throw CLIError("Choose another location to avoid overwriting your policy.")
       }
       try profileData(policy: policy, catalog: catalog).write(to: url, options: .atomic)
       notice = "Profile exported. Install it in System Settings to apply its controls."
       noticeDestination = .profile
     } catch {
-      issue = GUIIssue(title: "Profile could not be exported", message: String(describing: error))
+      issue = GUIIssue(title: "Couldn’t export profile", message: String(describing: error))
     }
   }
 
@@ -456,7 +457,7 @@ final class GUIStore {
     perform(
       title: "Requesting model removal…", command: .cleanup,
       success:
-        "No model folders remain for the selected sets. Reclaimed disk space was not measured.",
+        "No model folders remain for the selected sets. Pared didn’t measure disk space freed.",
       reviewedTargets: reviewed
     )
   }
@@ -468,7 +469,7 @@ final class GUIStore {
     perform(
       title: "Requesting download…", command: .download, names: [name],
       success:
-        "Download requested for \(presentation(name).title). It continues in the background; refresh to check again."
+        "Background download requested for \(presentation(name).title). Refresh to check status."
     )
   }
 
@@ -495,7 +496,7 @@ final class GUIStore {
   ) {
     notice = nil
     performActivity(
-      title: title, failureTitle: "Operation could not be completed", refreshAfterward: true
+      title: title, failureTitle: "Operation failed", refreshAfterward: true
     ) { [self] in
       try verifyPolicyUnchanged()
       let result: GUICommandResult
@@ -514,7 +515,7 @@ final class GUIStore {
             ? "Daemon reported elimination; folder verification unavailable"
             : "Removal requested; verification unavailable",
           message:
-            "macOS accepted the request, but Pared could not inspect every selected model folder. Check the folder access guidance below, then refresh model status. You do not need to repeat removal just to check.\n\n\(result.diagnostics)"
+            "macOS accepted the request, but Pared couldn’t inspect all selected model folders. Follow the access instructions below, then refresh model status to check without retrying removal.\n\n\(result.diagnostics)"
         )
       } else if command == .cleanup,
         result.terminationStatus == .exited(ExitStatus.failure.rawValue),
@@ -529,7 +530,7 @@ final class GUIStore {
               "\($0.name) (PID \($0.pid))"
                 + ($0.canForceQuit ? "" : " — identity unavailable; cannot force quit")
             }.joined(separator: "\n")
-            + "\nOpen files do not prove which process blocked removal."
+            + "\nOpen files alone don’t identify what blocked removal."
         }
         review = .modelUsers(ModelQuitOffer(assets: assets, holders: holders))
       } else {
@@ -548,7 +549,7 @@ final class GUIStore {
     review = nil
     performActivity(
       title: force ? "Force-quitting apps…" : "Asking apps to quit…",
-      failureTitle: "Model cleanup could not be completed", refreshAfterward: true
+      failureTitle: "Model cleanup failed", refreshAfterward: true
     ) { [self] in
       try verifyPolicyUnchanged()
       guard Set(offer.assets.map(\.name)).isSubset(of: Set(cleanupTargets)) else {
@@ -586,19 +587,19 @@ final class GUIStore {
               ? "Daemon reported elimination; folder verification unavailable"
               : "Removal requested; verification unavailable",
             message:
-              "macOS accepted the retry, but Pared could not inspect every selected model folder. Check the folder access guidance below, then refresh model status.\n\n\(result.diagnostics)"
+              "macOS accepted the retry, but Pared couldn’t inspect all selected model folders. Follow the access instructions below, then refresh model status.\n\n\(result.diagnostics)"
           )
         } else {
           try result.requireSuccess()
           notice =
-            "Holder recheck finished and removal was retried. No selected model folders remain."
+            "Pared rechecked open files and retried removal. No selected model folders remain."
         }
       } else if force {
         review = .modelUsers(ModelQuitOffer(assets: offer.assets, holders: remaining))
         notice =
-          "Model users remain or restarted. Review the current holders before another attempt."
+          "Some processes still have model files open or reopened them. Review the list before retrying."
       } else {
-        notice = "Quit requests finished. Model status was refreshed; removal was not repeated."
+        notice = "Quit requests finished. Pared refreshed model status without retrying removal."
       }
       noticeDestination = .models
     }
@@ -617,7 +618,7 @@ final class GUIStore {
       } catch {
         review = nil
         issue = GUIIssue(
-          title: "Model users could not be inspected", message: String(describing: error))
+          title: "Couldn’t inspect model users", message: String(describing: error))
       }
       busy = false
     }

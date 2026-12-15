@@ -38,7 +38,7 @@ struct FullWidthDisclosureStyle: DisclosureGroupStyle {
 struct GUIPage<Content: View>: View {
   var spacing: CGFloat = 20
   var padding: CGFloat = 28
-  var maximumWidth: CGFloat = 860
+  var maximumWidth: CGFloat = 800
   @ViewBuilder var content: () -> Content
 
   var body: some View {
@@ -57,48 +57,109 @@ struct SettingsGroup<Content: View>: View {
   @ViewBuilder var content: () -> Content
 
   var body: some View {
-    GroupBox {
-      VStack(alignment: .leading, spacing: spacing, content: content)
-        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-    } label: {
-      if let title { Text(title) }
+    VStack(alignment: .leading, spacing: 9) {
+      if let title {
+        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+      }
+      GroupBox {
+        VStack(alignment: .leading, spacing: spacing, content: content)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(10)
+      }
     }
   }
 }
 
-struct GUICard<Content: View>: View {
-  var spacing: CGFloat = 12
-  var padding: CGFloat = 20
-  var subtle = false
-  @ViewBuilder var content: () -> Content
+struct AppMark: View {
+  static let image: NSImage = {
+    let url =
+      Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+      ?? Bundle.module.url(forResource: "icon", withExtension: "png")
+    return url.flatMap { NSImage(contentsOf: $0) } ?? NSApp.applicationIconImage
+  }()
 
   var body: some View {
-    VStack(alignment: .leading, spacing: spacing, content: content)
-      .padding(padding).frame(maxWidth: .infinity, alignment: .leading)
-      .background {
-        if subtle {
-          RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5))
-        } else {
-          RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor))
-        }
-      }
+    Image(nsImage: Self.image)
+      .resizable().scaledToFit().frame(width: 64, height: 64)
+      .accessibilityHidden(true)
   }
 }
 
-struct ChoiceBadge: View {
+struct ValueRow: View {
   let title: String
-  var highlighted = false
+  let value: String
 
   var body: some View {
-    Text(title)
-      .font(.caption.weight(.medium))
-      .padding(.horizontal, 10).padding(.vertical, 4)
-      .foregroundStyle(highlighted ? Color.accentColor : .secondary)
-      .background(
-        highlighted ? Color.accentColor.opacity(0.1) : Color.secondary.opacity(0.08),
-        in: Capsule()
-      )
-      .fixedSize()
+    HStack(alignment: .firstTextBaseline, spacing: 16) {
+      Text(title)
+      Spacer(minLength: 0)
+      Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+    }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+struct ActionRow<Actions: View>: View {
+  let title: String
+  let description: String
+  let symbol: String
+  var color: Color = .secondary
+  @ViewBuilder var actions: () -> Actions
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 16) {
+        heading.frame(minWidth: 200, idealWidth: 260, maxWidth: .infinity, alignment: .leading)
+        Spacer(minLength: 0)
+        actions()
+      }
+      VStack(alignment: .leading, spacing: 12) {
+        heading
+        HStack(content: actions).padding(.leading, 44)
+      }
+    }
+    .padding(.vertical, 4)
+  }
+
+  private var heading: some View {
+    HStack(spacing: 12) {
+      Image(systemName: symbol).font(.title2)
+        .foregroundStyle(color).frame(width: 32)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+        Text(description).font(.callout).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+}
+
+extension FeatureState {
+  var color: Color {
+    switch self {
+    case .enabled: .teal
+    case .disabled: .pink
+    case .unmanaged: .secondary
+    }
+  }
+}
+
+struct ChoiceLabel: View {
+  let state: FeatureState
+  @Environment(\.backgroundProminence) private var prominence
+
+  var body: some View {
+    HStack(spacing: 5) {
+      Image(systemName: state.symbol)
+        .foregroundStyle(
+          prominence == .increased ? Color.primary : state == .disabled ? .secondary : state.color
+        )
+        .accessibilityHidden(true)
+      Text(state.title)
+    }
+    .foregroundStyle(state == .disabled ? .secondary : .primary)
+    .font(.callout).fixedSize()
   }
 }
 
@@ -159,10 +220,9 @@ struct PageHeading: View {
   let symbol: String
 
   var body: some View {
-    HStack(alignment: .top, spacing: 14) {
-      Image(systemName: symbol).font(.system(size: 24, weight: .medium)).foregroundStyle(.tint)
-        .frame(width: 48, height: 48)
-        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+    HStack(spacing: 14) {
+      Image(systemName: symbol).font(.largeTitle).foregroundStyle(.tint)
+        .frame(width: 40)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 6) {
         Text(title).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -173,7 +233,7 @@ struct PageHeading: View {
       }
       Spacer(minLength: 0)
     }
-    .padding(.bottom, 8)
+
   }
 }
 

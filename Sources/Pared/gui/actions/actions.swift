@@ -36,7 +36,8 @@ enum GUIAction: Hashable, Identifiable {
     case .exportProfile: "Export Profile…"
     case .refresh: "Refresh Status"
     case .installProfile:
-      store.profileNeedsReplacement ? "Install Updated Profile…" : "Install Profile…"
+      store.profileNeedsReplacement || store.profileStatus?.hasLegacyDownloadPayload == true
+        ? "Install Updated Profile…" : "Install Profile…"
     case .reviewRemoval: "Review Model Removal…"
     case .quick(let action): action.title
     case .download: "Download"
