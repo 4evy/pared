@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="52" viewBox="0 0 212 52"
+  role="img" aria-labelledby="title">
+  <title id="title">Install via Terminal</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #18181b; stroke: #3f3f46 }
+      text { fill: #fafafa }
+      path { stroke: #fafafa }
+    }
+  </style>
+  <rect x=".5" y=".5" width="211" height="51" rx="12.5" fill="#f4f4f5" stroke="#e4e4e7"/>
+  <path d="m23 20 6 6-6 6m9 0h8" fill="none" stroke="#18181b" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="121" y="32" text-anchor="middle" fill="#18181b" font-size="17" font-weight="600"
+    font-family="Helvetica Neue, Helvetica, Arial, Liberation Sans, sans-serif"
+    letter-spacing="-.4">Install via Terminal</text>
+</svg>
