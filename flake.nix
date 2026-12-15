@@ -1,7 +1,7 @@
 {
   description = "pared: Apple Intelligence controls and model cleanup for macOS";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs =
     inputs:
