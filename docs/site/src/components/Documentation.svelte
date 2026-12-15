@@ -1,8 +1,13 @@
 <script lang="ts">
-import { revision } from '../content';
+import Info from '@lucide/svelte/icons/info';
+import { codeBlock, guideHeading, inlineCode, inlineLink } from '../ui';
+import InstallCommands from './InstallCommands.svelte';
 import ManualNav from './ManualNav.svelte';
 import OptionsReference from './OptionsReference.svelte';
-import InstallCommands from './InstallCommands.svelte';
+import SiteHeader from './SiteHeader.svelte';
+
+const subheading =
+  'mt-8 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50';
 
 const base = import.meta.env.BASE_URL;
 
@@ -19,258 +24,248 @@ const example = `{
 }`;
 </script>
 
-<svelte:head>
-  <title>Pared documentation</title>
-  <meta
-    name="description"
-    content="Set up Pared, choose Apple Intelligence features, and remove downloaded models. Includes app instructions, the terminal wizard, and Nix configuration."
-  >
-</svelte:head>
-
-<div class="docs-shell">
-  <a class="skip-link" href="#content">Skip to main content</a>
+<SiteHeader docs />
+<div
+  class="mx-auto lg:grid lg:w-9/10 lg:max-w-280 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-[6vw]"
+>
   <ManualNav />
-  <main id="content" class="book docs-content">
-    <header class="docs-intro">
-      <p class="eyebrow">Pared / The manual</p>
-      <h1>Set up Pared.<br><em>Choose what stays.</em></h1>
-      <p class="intro-description">
-        Choose your features, install the matching profile, then remove models
-        you no longer need. Use the app, terminal wizard, or Nix configuration.
-      </p>
-      <div class="intro-footer">
-        <nav class="intro-links" aria-label="Quick links">
-          <a href="#getting-started">Get started</a>
-          <a href="#sec-options">Search Nix options</a>
-        </nav>
-        <p class="revision">
-          Revision
-          <a href={`https://github.com/4evy/pared/commit/${revision}`}
-            ><code>{revision.slice(0, 8)}</code></a
-          >
-        </p>
-      </div>
-    </header>
+  <main
+    id="content"
+    tabindex="-1"
+    class="min-w-0 max-w-176 divide-y divide-zinc-200 pt-8 pb-30 leading-relaxed wrap-anywhere text-zinc-700 *:not-first:pt-12 *:not-last:pb-12 max-lg:mx-auto max-lg:w-9/10 lg:pt-11 dark:divide-zinc-800 dark:text-zinc-300 [&>section>p]:my-3.5 [&_strong]:font-semibold [&_strong]:text-zinc-900 dark:[&_strong]:text-zinc-50"
+  >
     <section
       id="getting-started"
-      class="guide-section"
       aria-labelledby="getting-started-title"
+      tabindex="-1"
     >
-      <p class="eyebrow">01 / Get Pared</p>
-      <h2 id="getting-started-title">Getting started</h2>
-      <p class="my-3">
-        You’ll need an Apple silicon Mac (M1 or newer) running macOS 27 or
-        newer. Opening Pared does not change your settings.
+      <h1
+        class="text-4xl font-semibold tracking-tighter text-zinc-900 sm:text-5xl dark:text-zinc-50"
+        id="getting-started-title"
+      >
+        Getting started
+      </h1>
+      <p class="text-lg">
+        Requires Apple silicon and macOS 27+. Opening the app or wizard
+        changes nothing.
       </p>
-      <InstallCommands initialMethod="app" />
-      <p class="my-3">
-        For source builds, see the
+      <h2 class={subheading} id="installation">Install Pared</h2>
+      <InstallCommands includeApp />
+      <p class="text-sm">
         <a
-          class="guide-link"
+          class={inlineLink}
           href="https://github.com/4evy/pared#build-from-source"
-          >source build instructions</a
-        >. The command-line guide covers
+          >Build from source</a
+        >
+        or
         <a
-          class="guide-link"
+          class={inlineLink}
           href="https://github.com/4evy/pared/blob/master/docs/cli.md#install"
-          >other installation methods and offline setup</a
+          >install the CLI offline</a
         >.
       </p>
-      <h3 class="guide-subheading">Using the terminal wizard</h3>
-      <p class="my-3">
-        The installer opens the wizard. Choose <strong>Guided setup</strong>
-        for a walkthrough, or run <code>pared wizard</code> to return later.
+      <div
+        role="note"
+        class="my-6 flex gap-3 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-900"
+      >
+        <Info
+          class="mt-1 shrink-0 text-pink-700 dark:text-pink-400"
+          size={18}
+          aria-hidden="true"
+        />
+        <p>
+          Check model service access with
+          <code class={inlineCode}>pared models check</code>
+          before cleanup or downloads. Settings and local previews still work
+          without service access.
+        </p>
+      </div>
+      <h2 class={subheading} id="terminal-wizard">Terminal wizard</h2>
+      <p>
+        The installer opens the wizard. To reopen it, run
+        <code class={inlineCode}>pared wizard</code> in a terminal at least
+        40 columns wide and 16 rows tall. Choose <strong>Guided setup</strong>.
       </p>
-      <p class="my-3">
-        Use arrow keys and Enter to navigate, Space to select features, and
-        <code>/</code>
-        to search. Changes stay in a draft until you save; completed actions are
-        kept if you skip steps.
+      <p>
+        Use <kbd>↑</kbd> and <kbd>↓</kbd> to move, <kbd>Space</kbd> to toggle
+        features, and <kbd>Enter</kbd> to review the draft. Press <kbd>/</kbd>
+        to search and <kbd>Esc</kbd> to clear the search. Selections persist
+        across searches.
       </p>
     </section>
     <section
       id="feature-choices"
-      class="guide-section"
       aria-labelledby="feature-choices-title"
+      tabindex="-1"
     >
-      <p class="eyebrow">02 / Your choices</p>
-      <h2 id="feature-choices-title">Choose features and finish setup</h2>
-      <p class="my-3">
-        Open <strong>Features</strong> in the app and choose each feature’s
-        setting. These choices form a <em>policy</em>. A new policy starts with
-        everything off; review it before saving.
+      <h2 class={guideHeading} id="feature-choices-title">
+        Features and profiles
+      </h2>
+      <p>
+        Edit your policy in <strong>Features</strong>. New policies start
+        with all features off.
       </p>
-      <ul class="my-3 list-disc pl-6">
+      <ul class="my-3 list-disc space-y-3 pl-6">
         <li>
           <strong>On</strong>
-          permits the feature and keeps its models without downloading missing
-          ones.
+          allows the feature and keeps its models. It doesn’t download them.
         </li>
         <li>
           <strong>Off</strong>
-          disables supported controls. Models can be removed when every known
-          feature sharing them is off.
+          disables the feature where macOS allows it. Cleanup requires all
+          known features that share a model to be off.
         </li>
         <li>
           <strong>App Default</strong>
-          removes local overrides without restoring older values. Apple supplies
-          defaults where no other policy applies.
+          removes local overrides. Other policies still apply. Pared doesn’t
+          restore previous values.
         </li>
       </ul>
-      <p class="my-3">
+      <p>
         Save, open <strong>Setup</strong>, and install the profile in System
-        Settings. It applies supported feature controls. Replace it after every
-        change, including App Default. Its settings stay in effect until
-        replaced or removed.
+        Settings. Replace it after each change, including App Default.
+        Otherwise, the old restrictions stay in effect.
       </p>
-      <p class="my-3">
-        Some restrictions require supervised mobile device management (MDM).
-        Installing a profile does not guarantee every control works; see the
+      <p>
+        Some restrictions require supervised MDM enrollment. See
         <a
-          class="guide-link"
+          class={inlineLink}
           href="https://github.com/4evy/pared/blob/master/docs/how-it-works.md#profile-compatibility"
-          >profile compatibility notes</a
+          >profile compatibility</a
         >.
       </p>
-      <p class="my-3">
-        Replace older Pared profiles before updating macOS. The old download
-        redirects could interfere with assets Software Update stages. If an
-        update is stuck, remove the old profile and retry.
+      <p>
+        Before updating macOS, replace profiles with legacy download redirects.
+        If Software Update stalls, remove the old profile and retry.
       </p>
     </section>
     <section
       id="model-cleanup"
-      class="guide-section"
       aria-labelledby="model-cleanup-title"
+      tabindex="-1"
     >
-      <p class="eyebrow">03 / Downloaded models</p>
-      <h2 id="model-cleanup-title">Remove models you no longer need</h2>
-      <p class="my-3">
-        After installing the matching profile, open <strong>Overview</strong>
-        or <strong>Models</strong> to review and confirm removal. Saving feature
-        choices alone does not remove models.
+      <h2 class={guideHeading} id="model-cleanup-title">
+        Remove or download models
+      </h2>
+      <p>
+        Install the current profile. In <strong>Overview</strong> or
+        <strong>Models</strong>, review and confirm removal. Saving a policy
+        doesn’t remove models.
       </p>
-      <p class="my-3">
-        Shared models stay while any known feature needs them, including Siri’s
-        foundation models. Apple’s asset service handles removal, so System
-        Integrity Protection (SIP) stays enabled.
+      <p>
+        Keeping Siri also keeps its shared foundation models. Apple’s asset
+        service removes eligible models with SIP enabled.
       </p>
-      <h3 class="guide-subheading">If models stay after removal</h3>
-      <p class="my-3">
-        Close affected apps, log out or restart, then check
-        <code>pared models status</code>
-        before retrying. After a timeout, check status first: removal may
-        already have happened.
+      <h3 class={subheading}>If models remain</h3>
+      <p>
+        Close affected apps, log out, or restart. Run
+        <code class={inlineCode}>pared models status</code> before retrying.
+        Removal can succeed even after a timeout.
       </p>
-      <p class="my-3">
-        Pared checks folders, not recovered disk space. macOS may update its
-        storage total later and can download removed models again.
+      <p>
+        Pared checks folders, not free space. macOS may update storage totals
+        later or download models again.
       </p>
-      <h3 class="guide-subheading">To use a feature again</h3>
-      <p class="my-3">
-        Turn the feature on, save, and install the updated profile. Then request
-        its models from <strong>Overview</strong> or <strong>Models</strong>.
-        Downloads run in the background; acceptance does not confirm completion.
-        For features Pared cannot download directly, turn them on in their Apple
-        app.
+      <h3 class={subheading}>Restore a feature</h3>
+      <p>
+        Turn the feature on, save, and replace the profile. Request models in
+        <strong>Overview</strong> or <strong>Models</strong>. Downloads run in
+        the background. If Pared can’t request a model, enable the feature in
+        its Apple app.
       </p>
     </section>
     <section
       id="command-line"
-      class="guide-section"
       aria-labelledby="command-line-title"
+      tabindex="-1"
     >
-      <p class="eyebrow">04 / Command line</p>
-      <h2 id="command-line-title">Use the CLI directly</h2>
-      <p class="my-3">
-        List feature names, inspect settings, and preview removal:
+      <h2 class={guideHeading} id="command-line-title">Command line</h2>
+      <p>
+        Inspect settings and preview cleanup without changing anything:
       </p>
-      <pre class="guide-code"><code>pared features
+      <pre class={codeBlock}><code>pared features
 pared status
+pared models check
 pared models cleanup --dry-run</code></pre>
-      <p class="my-3">
-        The default policy is
-        <code>~/Library/Application Support/pared/policy.json</code>. Use
-        <code>--policy FILE</code>
-        to read another policy, including one generated by Nix.
+      <p>
+        Default policy:
+        <code class={inlineCode}
+          >~/Library/Application Support/pared/policy.json</code
+        >. Use
+        <code class={inlineCode}>--policy FILE</code>
+        to select another policy.
       </p>
-      <p class="my-3">
-        Read the
+      <p>
+        See the
         <a
-          class="guide-link"
+          class={inlineLink}
           href="https://github.com/4evy/pared/blob/master/docs/cli.md"
-          >command-line guide</a
-        >
-        for feature changes and model removal. Run <code>pared --help</code>
-        for all commands.
+          >CLI guide</a
+        > or run <code class={inlineCode}>pared --help</code>.
       </p>
     </section>
-    <section
-      id="quick-start"
-      class="guide-section"
-      aria-labelledby="quick-start-title"
-    >
-      <p class="eyebrow">05 / Nix</p>
-      <h2 id="quick-start-title">Keep your choices in Nix</h2>
-      <p class="my-3">
-        Pared includes nix-darwin and Home Manager modules. Add it to your flake
-        inputs:
+    <section id="quick-start" aria-labelledby="quick-start-title" tabindex="-1">
+      <h2 class={guideHeading} id="quick-start-title">Nix configuration</h2>
+      <p>
+        Add Pared to your flake:
       </p>
       <pre
-        class="guide-code my-4"
+        class={codeBlock}
       ><code>inputs.pared.url = "github:4evy/pared";</code></pre>
-      <p class="my-3">
-        Pass <code>inputs</code> through <code>specialArgs</code> (nix-darwin)
-        or <code>extraSpecialArgs</code> (Home Manager), then configure the
-        module:
+      <p>
+        Pass <code class={inlineCode}>inputs</code> through
+        <code class={inlineCode}>specialArgs</code>
+        (nix-darwin) or
+        <code class={inlineCode}>extraSpecialArgs</code>
+        (Home Manager):
       </p>
-      <pre class="guide-code my-4"><code>{example}</code></pre>
-      <p class="my-3">
-        Use <code>true</code> for on, <code>false</code> for off, and
-        <code>null</code>
-        for unmanaged. Unlisted features inherit
-        <code>defaultState</code>
-        (default: <code>false</code>), so this example disables everything
-        except Writing Tools and Spatial Photos. Setting
-        <code>null</code>
-        stops writing preferences but leaves earlier values in place.
+      <pre class={codeBlock}><code>{example}</code></pre>
+      <p>
+        This enables Writing Tools (<code class={inlineCode}>true</code>) and
+        leaves Spatial Photos unmanaged (<code class={inlineCode}>null</code>).
+        Unlisted features inherit <code class={inlineCode}>defaultState</code>,
+        which defaults to <code class={inlineCode}>false</code> (off).
+        Unlike App Default, <code class={inlineCode}>null</code> leaves
+        existing preferences intact.
       </p>
-      <h3 class="guide-subheading">Rebuild and install the profile</h3>
-      <p class="my-3">
-        Set <code>system.primaryUser</code> for nix-darwin user preferences,
-        then rebuild to apply preferences and generate the profile. Install
-        <code>disable-apple-intelligence.mobileconfig</code>
-        through System Settings from <code>/etc/pared</code> (nix-darwin) or
-        <code>$XDG_CONFIG_HOME/pared</code>
-        (Home Manager, usually <code>~/.config/pared</code>). Rebuilding does
-        not install or replace the profile.
+      <h3 class={subheading}>Rebuild and install the profile</h3>
+      <p>
+        For nix-darwin, set <code class={inlineCode}>system.primaryUser</code>
+        first. Rebuild to apply preferences and generate the profile.
+        Install <code class={inlineCode}>disable-apple-intelligence.mobileconfig</code>
+        manually in System Settings. Find it in
+        <code class={inlineCode}>/etc/pared</code> (nix-darwin) or
+        <code class={inlineCode}>$XDG_CONFIG_HOME/pared</code>
+        (Home Manager, usually <code class={inlineCode}>~/.config/pared</code>).
       </p>
-      <p class="my-3">
-        The same directory contains <code>policy.json</code> and
-        <code>declarations.json</code>. The declarations are for supervised MDM
-        enrollment; System Settings cannot install them.
+      <p>
+        The directory also contains <code class={inlineCode}>policy.json</code>
+        and <code class={inlineCode}>declarations.json</code>. Only supervised
+        MDM enrollment supports declarations.
       </p>
-      <h3 class="guide-subheading">Model cleanup during activation</h3>
-      <p class="my-3">
-        Both modules remove eligible models during activation by default.
-        Activation does not wait for profile installation. Set
-        <code>programs.pared.cleanupOnActivation = false;</code>
+      <h3 class={subheading}>Model cleanup during activation</h3>
+      <p>
+        Both modules remove eligible models on activation, even before you
+        install the profile. Set
+        <code class={inlineCode}
+          >programs.pared.cleanupOnActivation = false;</code
+        >
         to opt out.
       </p>
-      <p class="my-3">
-        Activation skips cleanup when the policy matches the last successful
-        cleanup. A changed policy or failed cleanup triggers another attempt.
+      <p>
+        After a successful cleanup, activation skips cleanup until the policy
+        changes. Failed attempts retry on the next activation.
       </p>
-      <p class="my-3">
-        The CLI uses a separate policy by default. Inspect the nix-darwin policy
-        with <code>pared status --policy /etc/pared/policy.json</code>; for Home
-        Manager, use its configuration directory. Change Nix-managed settings in
-        Nix, then rebuild and replace the installed profile. Policies in
-        <code>/nix/store</code>
-        are read-only in the app and CLI.
+      <p>
+        Inspect the nix-darwin policy with
+        <code class={inlineCode}
+          >pared status --policy /etc/pared/policy.json</code
+        >. For Home Manager, substitute its policy path. The app and CLI
+        treat <code class={inlineCode}>/nix/store</code> as read-only.
+        Edit the Nix configuration, rebuild, and replace the profile.
       </p>
-      <a class="guide-link" href={`${base}#how-it-works`}
-        >Back to the product overview</a
+      <a class={inlineLink} href={`${base}#how-it-works`}
+        >Pared overview</a
       >
     </section>
     <OptionsReference />

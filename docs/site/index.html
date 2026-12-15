@@ -1,30 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html
+  lang="en"
+  class="motion-safe:scroll-smooth has-[dialog:open]:overflow-hidden"
+>
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta
       name="description"
-      content="Choose which Apple Intelligence features stay on your Mac, and remove the downloaded models you no longer need. Free, open source, and built for macOS."
+      content="Choose which Apple Intelligence features to keep and remove unused models on macOS. Free and open source."
     >
-    <title>Pared — A little less AI. A little more Mac.</title>
+    <title>Pared — Manage Apple Intelligence on macOS</title>
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://4evy.github.io/pared/">
     <meta property="og:site_name" content="Pared">
     <meta
       property="og:title"
-      content="Pared — A little less AI. A little more Mac."
+      content="Pared — Manage Apple Intelligence on macOS"
     >
     <meta
       property="og:description"
-      content="Choose which Apple Intelligence features stay on your Mac, and remove the downloaded models you no longer need. Free, open source, and built for macOS."
+      content="Choose which Apple Intelligence features to keep and remove unused models on macOS. Free and open source."
     >
     <meta
       property="og:image"
-      content="https://4evy.github.io/pared/images/app-overview.webp"
+      content="https://4evy.github.io/pared/images/app-features.webp"
     >
     <meta property="og:image:type" content="image/webp">
-    <meta property="og:image:alt" content="Pared app overview on macOS">
+    <meta property="og:image:alt" content="Pared feature settings on macOS">
     <meta name="twitter:card" content="summary_large_image">
     <script id="discord:component-embed" type="application/json">
     {
@@ -34,16 +37,16 @@
         "components": [
           {
             "type": 10,
-            "content": "# [Pared](https://4evy.github.io/pared/)\nA little less AI. A little more Mac.\n\nChoose which Apple Intelligence features stay on your Mac, and remove the downloaded models you no longer need. Free, open source, and built for macOS."
+            "content": "# [Pared](https://4evy.github.io/pared/)\nManage Apple Intelligence features and remove unused models on macOS. Free and open source."
           },
           {
             "type": 12,
             "items": [
               {
                 "media": {
-                  "url": "https://4evy.github.io/pared/images/app-overview.webp"
+                  "url": "https://4evy.github.io/pared/images/app-features.webp"
                 },
-                "description": "Pared app overview on macOS"
+                "description": "Pared feature settings on macOS"
               }
             ]
           },
@@ -74,9 +77,11 @@
       }
     }
     </script>
-    <link rel="icon" type="image/png" href="/images/icon.png">
+    <link rel="icon" type="image/svg+xml" href="/images/mark.svg">
   </head>
-  <body>
+  <body
+    class="bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-50"
+  >
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

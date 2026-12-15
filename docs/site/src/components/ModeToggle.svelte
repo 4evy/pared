@@ -2,7 +2,7 @@
 import Moon from '@lucide/svelte/icons/moon';
 import Sun from '@lucide/svelte/icons/sun';
 import { mode, toggleMode } from 'mode-watcher';
-import { focusClass } from '../classes';
+import { iconButton } from '../ui';
 
 const nextMode = $derived(mode.current === 'dark' ? 'light' : 'dark');
 const label = $derived(`Switch to ${nextMode} mode`);
@@ -10,7 +10,7 @@ const label = $derived(`Switch to ${nextMode} mode`);
 
 <button
   type="button"
-  class={`icon-button ${focusClass}`}
+  class={iconButton}
   aria-label={label}
   title={label}
   onclick={toggleMode}

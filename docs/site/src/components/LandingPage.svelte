@@ -1,392 +1,283 @@
 <script lang="ts">
-import BookOpen from '@lucide/svelte/icons/book-open';
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
-import Layers from '@lucide/svelte/icons/layers';
-import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import ArrowRight from '@lucide/svelte/icons/arrow-right';
 import Terminal from '@lucide/svelte/icons/terminal';
 import X from '@lucide/svelte/icons/x';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
-import { siGithub } from 'simple-icons';
-import BrandIcon from './BrandIcon.svelte';
+import { mode } from 'mode-watcher';
+import { releasesPage } from '../install';
+import { iconButton, inlineLink, textLink } from '../ui';
+import Brand from './Brand.svelte';
+import Download from './Download.svelte';
 import InstallCommands from './InstallCommands.svelte';
-import ModeToggle from './ModeToggle.svelte';
+import Question from './Question.svelte';
+import SiteHeader from './SiteHeader.svelte';
+
+const split =
+  'mx-auto grid w-9/10 max-w-270 gap-8 border-t border-zinc-200 py-14 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] md:gap-12 md:py-20 lg:gap-20 lg:py-24 dark:border-zinc-800';
+const heading =
+  'text-[clamp(2rem,3.2vw,2.75rem)]/tight font-[650] tracking-tight';
 
 const base = import.meta.env.BASE_URL;
 const docs = `${base}docs/`;
-const screenshotNames = ['overview', 'features', 'setup'] as const;
-let screen = $state<(typeof screenshotNames)[number]>('overview');
-let screenshotDialog: HTMLDialogElement;
-const screenshots = {
-  overview: {
-    title: 'Overview',
-    image: 'app-overview.webp',
-    width: 1232,
-    height: 872,
-    alt: 'Pared Overview with a choice summary, feature controls, model removal, and expandable downloads',
-    caption: 'Start with feature choices. Manage models separately.',
-  },
-  features: {
+const screens = [
+  {
     title: 'Features',
-    image: 'app-features.webp',
-    width: 1232,
-    height: 872,
-    alt: 'Pared Features view with Writing Tools set to Off in the draft choices',
-    caption: 'Choose On, Off, or App Default for each feature.',
+    image: 'app-features',
+    alt: 'Draft policy with Writing Tools off',
+    description:
+      'New policies start with all features off. Set each to On, Off, or App Default.',
   },
-  setup: {
+  {
     title: 'Setup',
-    image: 'app-setup.webp',
-    width: 1232,
-    height: 872,
-    alt: 'Pared Setup view with profile installation status and three steps to finish setup',
-    caption: 'Save your choices, then install the profile in System Settings.',
-  },
-};
-const selected = $derived(screenshots[screen]);
-const steps = [
-  {
-    number: '01',
-    title: 'Choose your features',
-    text: 'Keep the features you use, turn off the rest, or let each app use its defaults.',
+    image: 'app-setup',
+    alt: 'Profile status and installation steps',
+    description:
+      'After each save, install the updated profile in System Settings.',
   },
   {
-    number: '02',
-    title: 'Finish setup',
-    text: 'Approve Pared’s configuration profile in System Settings to apply supported feature controls.',
-  },
-  {
-    number: '03',
-    title: 'Review model removal',
-    text: 'See which models can go, then confirm removal. Pared keeps shared models needed by features in its catalog that you leave on.',
+    title: 'Overview',
+    image: 'app-overview',
+    alt: 'Feature summary and model controls',
+    description:
+      'Review models before removal. Features set to On or App Default keep their shared models.',
   },
 ];
+let selected = $state.raw(screens[0]);
+const screenshot = $derived(
+  `${base}images/${selected.image}${mode.current === 'dark' ? '-dark' : ''}.webp`,
+);
+let screenshotDialog: HTMLDialogElement;
 </script>
 
-<svelte:head>
-  <title>Pared — A little less AI. A little more Mac.</title>
-  <meta
-    name="description"
-    content="Choose which Apple Intelligence features stay on your Mac, and remove the downloaded models you no longer need. Free, open source, and built for macOS."
-  >
-</svelte:head>
-
-<div class="landing">
-  <a class="skip-link" href="#content">Skip to main content</a>
-  <header class="site-header">
-    <a class="site-brand" href={base} aria-label="Pared home"
-      ><BrandIcon />pared</a
+<div class="overflow-clip">
+  <SiteHeader />
+  <main id="content" tabindex="-1">
+    <section
+      class="pt-8 text-center md:pt-[clamp(3.5rem,6vw,6rem)]"
+      aria-labelledby="hero-title"
     >
-    <nav class="site-nav" aria-label="Main navigation">
-      <a href={docs}>Docs</a>
-      <a class="nav-install" href="#install">Get Pared</a>
-      <div class="site-nav-controls">
-        <a
-          class="icon-button"
-          href="https://github.com/4evy/pared"
-          aria-label="GitHub repository"
-          title="GitHub repository"
-          ><span class="sr-only">GitHub repository</span
-          ><svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d={siGithub.path} />
-          </svg></a
+      <div class="relative z-10 px-4" id="install">
+        <h1
+          id="hero-title"
+          class="text-[clamp(2rem,10vw,4rem)]/none font-[650] tracking-tighter text-balance md:text-[min(5.65vw,5.5rem)]"
         >
-        <ModeToggle />
-      </div>
-    </nav>
-  </header>
-
-  <main id="content">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Your Mac. Your call.</p>
-        <h1 id="hero-title">
-          A little less AI.<br>
-          <em>A little more Mac.</em>
+          Manage <span class="max-md:block">Apple Intelligence</span>
         </h1>
-        <p class="hero-description">
-          Choose the Apple Intelligence features you want. Turn off the rest and
-          remove the downloaded models you no longer need.
+        <p
+          class="mx-auto mt-5 max-w-xl text-[clamp(1.125rem,1.5vw,1.3125rem)] text-balance text-zinc-700 dark:text-zinc-300"
+        >
+          Turn features on or off individually. Remove unused models from your
+          Mac.
         </p>
-        <p class="hero-license">
-          Apple silicon · macOS 27+ · Free & open source
-        </p>
-        <section id="install" class="hero-install" aria-label="Get Pared">
-          <InstallCommands compact initialMethod="app" />
-        </section>
-      </div>
-      <figure class="app-showcase">
-        <div class="showcase-toolbar">
-          <span class="figure-label">01 / The macOS app</span>
-          <fieldset class="screenshot-switch" aria-label="App screenshots">
-            {#each screenshotNames as name}
-              <button
-                type="button"
-                class:chosen={screen === name}
-                aria-pressed={screen === name}
-                onclick={() => (screen = name)}
-              >
-                {screenshots[name].title}
-              </button>
-            {/each}
-          </fieldset>
+        <div
+          class="mx-auto mt-8 mb-3.5 flex justify-center gap-3 max-sm:max-w-64 max-sm:flex-col"
+        >
+          <Download />
+          <a
+            class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 px-5 font-semibold tracking-tight hover:bg-zinc-200 motion-safe:transition-colors dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+            href="#wizard"
+          >
+            <Terminal size={19} />
+            Install via Terminal
+          </a>
         </div>
-        <div class="screenshot-mat">
+        <p
+          class="text-xs text-zinc-600 sm:text-[0.8125rem] sm:*:mx-1 dark:text-zinc-400"
+        >
+          Apple silicon <span>·</span> macOS 27+ <span>·</span>
+          Free and open source
+        </p>
+      </div>
+      <figure class="mt-8 scroll-mt-2" id="how-it-works" tabindex="-1">
+        <div class="relative isolate">
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute -inset-x-1/6 -top-1/5 -bottom-[4%] -z-10 -skew-y-6 mask-linear-[transparent,black_44%,transparent_98%] mask-radial-[48%_36%_at_top,transparent_72%,black] md:-inset-x-1/10 md:mask-radial-[42%_31%_at_top,transparent_58%,black]"
+          >
+            <div
+              class="size-full bg-linear-100 from-rose-400 via-pink-700 to-pink-500 mask-[repeating-radial-gradient(ellipse_66%_95%_at_50%_112%,black_0_1.5px,transparent_2px_8px)]"
+            ></div>
+          </div>
           <button
             type="button"
-            class="enlarge-screenshot"
+            class="group relative mx-auto block w-[96%] max-w-260 cursor-zoom-in drop-shadow-2xl md:w-[78%]"
             onclick={() => screenshotDialog.showModal()}
-            aria-label="View full-size app screenshot"
+            aria-haspopup="dialog"
+            aria-label={`Enlarge ${selected.title} screenshot`}
           >
             <img
-              class="app-screenshot"
-              src={`${base}images/${selected.image}`}
-              width={selected.width}
-              height={selected.height}
+              src={screenshot}
+              width="1232"
+              height="872"
               fetchpriority="high"
               alt={selected.alt}
             >
+            <span
+              class="absolute right-[6%] bottom-[11%] rounded-full bg-black/70 p-2.5 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+              ><ZoomIn size={18} /></span
+            >
           </button>
         </div>
-        <figcaption>
-          <span>{selected.caption}</span
-          ><button
-            type="button"
-            onclick={() => screenshotDialog.showModal()}
-            aria-label="Enlarge app screenshot"
+        <figcaption class="mb-14 max-md:mt-5 md:mb-22">
+          <fieldset
+            class="mx-auto inline-flex max-w-[95%] min-w-0 flex-wrap justify-center rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900"
           >
-            <ZoomIn size={18} />
-          </button>
+            <legend class="sr-only">App screenshots</legend>
+            {#each screens as screen}
+              <label
+                class="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 has-checked:bg-white has-checked:text-zinc-900 has-checked:shadow-sm sm:px-5 dark:text-zinc-400 dark:hover:text-zinc-50 dark:has-checked:bg-zinc-800 dark:has-checked:text-zinc-50"
+              >
+                <input
+                  type="radio"
+                  class="sr-only"
+                  name="screenshot"
+                  value={screen}
+                  bind:group={selected}
+                >
+                {screen.title}
+              </label>
+            {/each}
+          </fieldset>
+          <p
+            class="mx-auto mt-5 mb-3 min-h-12 w-9/10 max-w-xl text-balance text-zinc-700 dark:text-zinc-300"
+            aria-live="polite"
+          >
+            {selected.description}
+          </p>
+          <a class={textLink} href={docs}
+            >Setup guide <ArrowRight size={16} /></a
+          >
         </figcaption>
       </figure>
     </section>
 
-    <section class="principles" aria-label="Project highlights">
-      <p>
-        <ShieldCheck size={17} aria-hidden="true" />
-        Mac system protection stays on
-      </p>
-      <p>
-        <ClipboardCheck size={17} aria-hidden="true" />
-        Review before removing
-      </p>
-      <p>
-        <Layers size={17} aria-hidden="true" />
-        Keep models for features you use
-      </p>
-      <span class="principles-note">Less, on purpose.</span>
-    </section>
-
-    <section id="how-it-works" class="how-section" aria-labelledby="how-title">
-      <div class="section-copy">
-        <p class="eyebrow">How it works</p>
-        <h2 id="how-title">Keep what’s useful.<br><em>Let the rest go.</em></h2>
-        <a class="text-link" href={`${docs}#model-cleanup`}
-          ><BookOpen size={16} />
-          What removal does</a
-        >
+    <section
+      id="wizard"
+      class={split}
+      aria-labelledby="wizard-title"
+      tabindex="-1"
+    >
+      <div>
+        <h2 class={heading} id="wizard-title">Terminal wizard</h2>
+        <p class="mt-4 text-[1.0625rem] text-zinc-700 dark:text-zinc-300">
+          Configure features, install the profile, and review model removal with
+          <code>pared wizard</code>.
+        </p>
+        <InstallCommands />
+        <a class={[textLink, 'mt-6']} href={`${docs}#command-line`}>
+          Command-line guide <ArrowRight size={16} />
+        </a>
       </div>
-      <ol class="steps">
-        {#each steps as step (step.number)}
-          <li>
-            <span class="step-number" aria-hidden="true">{step.number}</span>
-            <div>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
-            </div>
-          </li>
-        {/each}
-      </ol>
-    </section>
-
-    <section id="wizard" class="wizard-section" aria-labelledby="wizard-title">
-      <div class="wizard-inner">
-        <div class="wizard-heading">
-          <p class="eyebrow">02 / The terminal wizard</p>
-          <span class="terminal-label">$ pared wizard</span>
-        </div>
-        <div class="wizard-layout">
-          <div class="wizard-copy">
-            <h2 id="wizard-title">More of a<br><em>terminal person?</em></h2>
+      <figure class="self-center">
+        <video
+          class="rounded-2xl border border-zinc-200 shadow-xl dark:border-zinc-800"
+          controls
+          preload="none"
+          poster={`${base}images/wizard.webp`}
+          width="1080"
+          height="780"
+          aria-label="Pared terminal wizard walkthrough"
+        >
+          <source src={`${base}images/wizard.webm`} type="video/webm">
+          <track
+            kind="captions"
+            src={`${base}images/wizard.vtt`}
+            srclang="en"
+            label="English"
+            default
+          >
+          <a href={`${base}images/wizard.webp`}>View the wizard screenshot</a>
+        </video>
+        <figcaption class="mt-3 text-sm text-zinc-700 dark:text-zinc-300">
+          <details>
+            <summary class="py-2 font-medium">Transcript</summary>
             <p>
-              The wizard walks you through feature choices, profile setup, and
-              model removal. Review your changes before saving.
+              Run <code>pared wizard</code>. Search for and select Genmoji and
+              Writing Tools. Review and discard the draft. Preview eligible
+              model sets and decline removal. Nothing changes.
             </p>
-            <a class="text-link" href="#install"
-              ><Terminal size={17} />
-              Get the CLI</a
-            >
-            <dl class="keyboard-guide">
-              <div>
-                <dt><kbd>Up</kbd> <kbd>Down</kbd></dt>
-                <dd>Move around</dd>
-              </div>
-              <div>
-                <dt><kbd>Space</kbd></dt>
-                <dd>Select a feature</dd>
-              </div>
-              <div>
-                <dt><kbd>/</kbd></dt>
-                <dd>Find what you need</dd>
-              </div>
-            </dl>
-          </div>
-          <figure class="wizard-showcase">
-            <video
-              controls
-              preload="none"
-              poster={`${base}images/wizard.webp`}
-              width="1080"
-              height="780"
-              aria-label="Pared terminal wizard walkthrough: select features, review and discard changes, and decline model removal"
-            >
-              <source src={`${base}images/wizard.webm`} type="video/webm">
-              <track
-                kind="captions"
-                src={`${base}images/wizard.vtt`}
-                srclang="en"
-                label="English"
-                default
-              >
-              <a href={`${base}images/wizard.webp`}
-                >View the wizard screenshot</a
-              >
-            </video>
-            <figcaption>
-              Selecting features and reviewing changes in the wizard.
-            </figcaption>
-          </figure>
-        </div>
-      </div>
+          </details>
+        </figcaption>
+      </figure>
     </section>
 
-    <section class="faq-section" aria-labelledby="faq-title">
-      <div class="section-copy">
-        <p class="eyebrow">Before you start</p>
-        <h2 id="faq-title">A few questions,<br><em>answered.</em></h2>
-        <a class="text-link" href={docs}
-          ><BookOpen size={16} />
-          Read the manual</a
-        >
+    <section id="faq" class={split} aria-labelledby="faq-title" tabindex="-1">
+      <div>
+        <h2 class={heading} id="faq-title">Common questions</h2>
+        <a class={[textLink, 'mt-6']} href={`${docs}#model-cleanup`}>
+          Model removal guide <ArrowRight size={16} />
+        </a>
       </div>
-      <div class="faq-list">
-        <details>
-          <summary>
-            Do I need to disable my Mac’s system protection?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            System Integrity Protection (SIP) stays enabled. Pared asks Apple’s
-            own asset service to remove models using the permissions it already
-            has.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Does saving settings remove models?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            Saving applies feature settings. Removing models is a separate
-            action, with its own review and confirmation in the app and wizard.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Can I keep Siri or other features?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            Yes. Leave a feature on, or choose App Default to let its app
-            control it. Pared keeps models used by those features in its
-            catalog. Keeping Siri also keeps its shared foundation models.
-          </p>
-        </details>
-        <details>
-          <summary>
-            How much storage will I get back?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            It depends on which models are downloaded and which features you
-            keep. Pared checks whether model folders remain after removal; it
-            does not measure recovered disk space. macOS may update its storage
-            total later.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Why might some models stay?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            macOS can keep models that are in use. Close affected apps, log out
-            or restart, then check model status before retrying.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Does every feature switch work on a personal Mac?<ChevronDown
-              size={18}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>
-            Some feature restrictions require a Mac enrolled in device
-            management. On a personal Mac, Pared applies the local settings and
-            profile controls macOS supports. macOS can still download models
-            again, including during updates.
-          </p>
-        </details>
+      <div class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <Question title="Can I keep Siri or Writing Tools?">
+          Yes. Set either feature to On or App Default to keep its models,
+          including shared foundation models.
+        </Question>
+        <Question title="Does saving settings remove models?">
+          No. The app and wizard ask you to confirm removal separately. Both
+          <a class={inlineLink} href={`${docs}#quick-start`}>Nix modules</a>
+          remove eligible models during activation by default.
+        </Question>
+        <Question title="How much storage can I recover?">
+          It depends on which installed models other features still need. Pared
+          checks folders, not bytes freed. System Settings may take time to
+          update the storage total.
+        </Question>
+        <Question title="Why are some models still installed?">
+          Apps can hold models open. Close those apps, log out, or restart.
+          Check <code>pared models status</code> before retrying. To check
+          service access without changing models, run
+          <code>pared models check</code>.
+        </Question>
+        <Question title="Do I need to disable SIP?">
+          No. Apple’s asset service removes models with System Integrity
+          Protection enabled.
+        </Question>
+        <Question title="Which settings work on a personal Mac?">
+          Local preferences and supported profile controls work without MDM.
+          Some restrictions require supervision. macOS can download models again
+          during updates.
+        </Question>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <a class="site-brand" href={base} aria-label="Pared home">pared</a>
-    <p>A little less, a little more yours.</p>
-    <nav aria-label="Footer navigation">
-      <a href={docs}>Documentation</a
-      ><a href="https://github.com/4evy/pared">Source</a
-      ><a href={`${base}LICENSE`}>MIT license</a>
+  <footer
+    class="mx-auto flex w-9/10 max-w-270 items-center justify-between gap-5 border-t border-zinc-200 py-8 max-md:flex-col dark:border-zinc-800"
+  >
+    <Brand small />
+    <nav
+      class="flex flex-wrap justify-center gap-x-5 gap-y-3 text-sm text-zinc-700 *:hover:text-pink-700 dark:text-zinc-300 dark:*:hover:text-pink-400"
+      aria-label="Footer"
+    >
+      <a href={docs}>Documentation</a>
+      <a href={releasesPage}>Releases</a>
+      <a href="https://github.com/4evy/pared">Source</a>
+      <a href={`${base}LICENSE`}>MIT license</a>
     </nav>
   </footer>
+
   <dialog
     bind:this={screenshotDialog}
-    class="screenshot-dialog"
-    aria-label="Full-size Pared app screenshot"
+    class="m-auto max-h-[94dvh] w-[98vw] max-w-308 overscroll-contain bg-transparent backdrop:bg-black/85"
+    aria-label={`Pared ${selected.title}`}
   >
-    <div class="dialog-toolbar">
-      <span class="figure-label">Pared / {selected.title}</span>
-      <button
-        class="icon-button"
-        type="button"
-        aria-label="Close screenshot"
-        onclick={() => screenshotDialog.close()}
-      >
-        <X size={20} />
-      </button>
-    </div>
+    <button
+      class={[
+  iconButton,
+  'fixed top-4 right-4 bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-50',
+]}
+      type="button"
+      aria-label="Close screenshot"
+      onclick={() => screenshotDialog.close()}
+    >
+      <X size={20} />
+    </button>
     <img
-      src={`${base}images/${selected.image}`}
-      width={selected.width}
-      height={selected.height}
+      class="min-w-232"
+      src={screenshot}
+      width="1232"
+      height="872"
       alt={selected.alt}
     >
   </dialog>

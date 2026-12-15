@@ -1,17 +1,6 @@
 import './styles.css';
-import './landing.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
-
-document.documentElement.classList.add('scroll-smooth');
-document.body.classList.add(
-  'm-0',
-  'min-h-screen',
-  'font-sans',
-  'antialiased',
-  'leading-[1.55]',
-  '[text-rendering:optimizeLegibility]',
-);
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Missing app mount element');
