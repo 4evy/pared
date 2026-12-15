@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 import Subprocess
 
@@ -25,7 +26,7 @@ struct ModelEliminationEvidence: Sendable {
     decoder.dateDecodingStrategy = .formatted(timestamp)
     var completed: [String: [UUID: Date]] = [:]
     var reviews: [String: [UUID: (date: Date, empty: Bool)]] = [:]
-    for line in output.split(separator: "\n") {
+    for line in output.lazy.split(separator: "\n") {
       guard let row = try? decoder.decode(ModelEliminationLog.self, from: Data(line.utf8)),
         row.processImagePath == "/usr/libexec/mobileassetd",
         row.subsystem == "com.apple.mobileassetd",
@@ -60,14 +61,12 @@ struct ModelEliminationEvidence: Sendable {
         }
       }
     }
-    return Self(
-      assetTypes: Set(
-        assetTypes.filter {
-          let type = $0
-          return reviews[type, default: [:]].contains { request, reviewed in
-            reviewed.empty && completed[type]?[request].map { $0 >= reviewed.date } == true
-          }
-        }))
+    let confirmed = assetTypes.filter { type in
+      reviews[type, default: [:]].contains { request, reviewed in
+        reviewed.empty && completed[type]?[request].map { $0 >= reviewed.date } == true
+      }
+    }
+    return Self(assetTypes: confirmed)
   }
 }
 

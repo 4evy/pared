@@ -68,8 +68,8 @@ func administratorModelHolders(_ request: ModelHolderRequest) async throws -> Mo
   }
   let prompt =
     request.action == .inspect
-    ? "Pared needs administrator access to inspect users of the selected models."
-    : "Pared needs administrator access to force quit the reviewed model users."
+    ? "Pared needs administrator access to inspect processes using these models."
+    : "Pared needs administrator access to force quit the reviewed processes."
   // Pass values as arguments so AppleScript handles shell quoting
   let script = """
     on run argv

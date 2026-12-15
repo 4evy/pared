@@ -1,3 +1,4 @@
+import Algorithms
 import AppKit
 import AssetBridge
 import Foundation
@@ -57,16 +58,16 @@ func modelHolders(_ assets: [ModelAssetSet]) async throws -> [ModelHolder] {
   var processNames: [Int32: String] = [:]
   var processUsers: [Int32: UInt32] = [:]
   var matched: [Int32: Set<String>] = [:]
-  var descriptor = ""
-  for field in output.split(separator: "\0") {
+  var descriptor: Substring = ""
+  for field in output.lazy.split(separator: "\0") {
     let field = field.drop(while: { $0 == "\n" })
-    let value = String(field.dropFirst())
+    let value = field.dropFirst()
     switch field.first {
     case "p":
       pid = Int32(value)
       descriptor = ""
     case "c":
-      if let pid { processNames[pid] = value }
+      if let pid { processNames[pid] = String(value) }
     case "u":
       if let pid { processUsers[pid] = UInt32(value) }
     case "f": descriptor = value
