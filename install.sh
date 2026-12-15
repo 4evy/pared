@@ -10,14 +10,14 @@ usage() {
 	cat <<'USAGE'
 Usage: sh install.sh [--archive FILE] [wizard arguments...]
 
-Download the latest prebuilt pared release and open its interactive wizard
-Requires macOS 27 or later, Apple silicon, and a terminal; do not run as root
+Download the latest Pared release and start the wizard.
+Requires macOS 27 or later on Apple silicon. Run in a terminal, not as root.
 
-  --archive FILE  Use an offline release with FILE.sha256 beside it
-  --help          Show this help without downloading
+  --archive FILE  Use a local archive with FILE.sha256 beside it
+  --help          Show help without downloading
 
-All remaining arguments go unchanged to `pared wizard`, including
---prefix DIR and --policy FILE
+Put --archive first. The installer passes all remaining arguments to
+`pared wizard`, including --prefix DIR and --policy FILE.
 USAGE
 }
 
@@ -37,9 +37,9 @@ fi
 host_system=$(/usr/bin/uname -s) || fail 'Cannot determine operating system'
 [ "$host_system" = Darwin ] || fail 'macOS is required'
 supports_arm64=$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null) ||
-	fail 'Cannot determine whether Apple silicon hardware is available'
+	fail 'Cannot check for Apple silicon'
 [ "$supports_arm64" = 1 ] ||
-	fail 'Apple silicon hardware is required'
+	fail 'Apple silicon is required'
 version=$(/usr/bin/sw_vers -productVersion)
 major=${version%%.*}
 case $major in
@@ -54,7 +54,7 @@ user_id=$(/usr/bin/id -u) || fail 'Cannot determine user ID'
 	exec 3<>/dev/tty
 	[ -t 3 ]
 ) 2>/dev/null ||
-	fail 'An interactive terminal is required; run this from Terminal'
+	fail 'Run the installer in an interactive terminal'
 exec 3<>/dev/tty
 
 umask 077
@@ -73,7 +73,7 @@ if [ -z "$archive" ]; then
 		/usr/bin/curl --fail --silent --show-error --location \
 			--proto '=https' --proto-redir '=https' --tlsv1.2 \
 			--output "$work/$file" "$base/$file" ||
-			fail "Cannot download $file; check your connection and release availability"
+			fail "Cannot download $file. Check your connection and the GitHub release."
 	done
 
 fi
@@ -85,7 +85,7 @@ exec 4<"$archive.sha256"
 IFS= read -r checksum <&4 || fail 'Invalid release checksum record'
 extra=
 if IFS= read -r extra <&4 || [ -n "$extra" ]; then
-	fail 'The release checksum must contain exactly one record'
+	fail 'Expected one record in the checksum file'
 fi
 exec 4<&-
 expected=${checksum%% *}
@@ -115,9 +115,9 @@ done <"$work/entries"
 /usr/bin/tar -xzf "$archive" -C "$work" --no-same-owner \
 	pared pared_Pared.bundle || fail 'Cannot extract release payload'
 [ -f "$work/pared" ] && [ -x "$work/pared" ] && [ ! -L "$work/pared" ] ||
-	fail 'The archive must contain a real executable named pared'
+	fail 'Expected a pared executable in the archive, not a symlink'
 [ -d "$work/pared_Pared.bundle" ] && [ ! -L "$work/pared_Pared.bundle" ] ||
-	fail 'The archive must contain a real pared_Pared.bundle directory'
+	fail 'Expected a pared_Pared.bundle directory in the archive, not a symlink'
 
 # Keep the payload alive until the wizard returns, including cancellation
 if "$work/pared" wizard "$@" <&3 >&3 2>&3; then
