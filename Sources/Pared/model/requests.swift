@@ -70,9 +70,9 @@ struct ModelSubscriptionBatch {
   }
 }
 
-// Reset must name its asset sets; omitting them resets every set
+// A reset always names exactly one set; omitting AssetSets resets every set
 enum ModelOperation {
-  case reset(assetSets: [String])
+  case reset(assetSet: String)
   case subscribe(ModelSubscriptionBatch)
   case unsubscribe(subscriber: String, names: [String])
 
@@ -82,8 +82,8 @@ enum ModelOperation {
     var error: NSError?
     let sent =
       switch self {
-      case .reset(let assetSets):
-        paredPerformReset(service, assetSets, completion, &error)
+      case .reset(let assetSet):
+        paredPerformReset(service, [assetSet], completion, &error)
       case .subscribe(let batch):
         batch.send(to: service, completion: completion, error: &error)
       case .unsubscribe(let subscriber, let names):

@@ -86,9 +86,13 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
   let broker = ModelBrokerInventory()
   // Warn before cancelling subscriptions or requesting removal, since the
   // reset reply cannot substitute for an unreadable payload inventory
+  var pending: [ModelAssetSet] = []
   for asset in assets {
     do {
-      _ = try modelPayloadDirectories(assetType: asset.assetType, broker: broker)
+      if try modelPayloadDirectories(assetType: asset.assetType, broker: broker).isEmpty {
+        report("\(catalog.modelTitle(asset.name)): no model folders to remove")
+        continue
+      }
     } catch {
       let reason =
         modelInventoryAccessDenied(error)
@@ -98,6 +102,7 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
         "\(catalog.modelTitle(asset.name)): \(reason). Proceeding without a pre-removal folder check. An accepted request won't confirm deletion."
       )
     }
+    pending.append(asset)
   }
   // Cancel Pared's subscriptions for the selected sets so they do not request
   // the models again; leave subscriptions owned by Apple or other apps alone
@@ -110,31 +115,33 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
   }
   let cancelled = unsubscribeModelRequests(requests, subscriber: UnifiedAssets.subscriber)
   guard cancelled == .success else { return cancelled }
-  // Never omit AssetSets: the server interprets nil as every asset set
+  // Isolate set-specific failures, but stop immediately on transport errors
+  // or timeouts. Never replay a request with an unknown outcome
   let resetStarted = Date()
-  let result = modelOperation(.reset(assetSets: targets)) { error, reply in
-    if let error {
-      if removalHasLocks(error) {
-        report(
-          "macOS reported locks. The error can persist after forced removal. Check model folders before assuming locks remain."
-        )
+  var failed = false
+  for asset in pending {
+    let title = catalog.modelTitle(asset.name)
+    let result = modelOperation(.reset(assetSet: asset.name)) { error, reply in
+      if let error {
+        let reason = removalHasLocks(error)
+          ? "macOS reported locks. Close apps using these models if folders remain."
+          : "\(error.localizedDescription) (\(error.domain) \(error.code))"
+        reply.finish(.failure, message: "\(title): \(reason)")
+      } else {
+        reply.finish(.success, message: "\(title): macOS accepted the removal request")
       }
-      reply.finish(
-        .failure, message: "Reset reported an error; partial removal is possible: \(error)")
-    } else {
-      reply.finish(
-        .success,
-        message: "macOS accepted the removal request. Checking for remaining model folders…")
+    }
+    switch result {
+    case .success: break
+    case .failure: failed = true
+    default: return result
     }
   }
-  // Do not follow an unknown transport outcome with another request or label
-  // daemon acknowledgement as deletion. Inventory reads do not hold UAF locks
-  guard result == .success || result == .failure else { return result }
   let inventory = verifyModelRemoval(assets, catalog: catalog)
   // Reset can retain its initial lock error after forced removal succeeds
   // A readable, empty inventory establishes the requested outcome anyway
   if inventory == .success { return .success }
-  if inventory == .verificationUnavailable {
+  if inventory == .verificationUnavailable, !pending.isEmpty {
     let types = Set(assets.lazy.map(\.assetType))
     let evidence = modelEliminationEvidence(since: resetStarted, assetTypes: types)
     if evidence.assetTypes == types {
@@ -145,7 +152,7 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
       return .verificationUnavailable
     }
   }
-  return result == .success ? inventory : result
+  return failed ? .failure : inventory
 }
 
 func removalHasLocks(_ error: NSError, depth: Int = 0) -> Bool {
