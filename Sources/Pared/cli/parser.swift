@@ -4,18 +4,19 @@ import Foundation
 struct ParedCLI: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "pared",
-    abstract: "Manage Apple Intelligence features, configuration profiles, and downloaded models",
+    abstract: "Manage Apple Intelligence features, profiles, and models",
     discussion: """
-      Policy: ~/Library/Application Support/pared/policy.json
-      A new policy disables every feature. Use --policy FILE to read an existing policy.
-      Use --dry-run with supported commands to preview changes without writing.
+      Default policy: ~/Library/Application Support/pared/policy.json
+      New policies disable all features. Use --policy FILE for an existing policy.
+      Where supported, --dry-run previews changes without writing.
 
-      enable/disable save settings; they do not remove or download models.
-      Install the generated profile in System Settings to apply supported managed controls.
-      Replace it after changing policy, including after reset.
-      reset removes local preferences; it does not restore their previous values.
-      Siri voice activation is separate: enable siriVoiceTrigger if you want it.
-      Siri services can remain running when Siri is disabled.
+      enable and disable save settings without downloading or removing models.
+      reset removes local preferences without restoring previous values.
+      Install the profile in System Settings to apply supported managed controls.
+      Replace it after each policy change, including reset.
+
+      Enable siriVoiceTrigger separately for voice activation.
+      Siri services can keep running with Siri disabled.
       """,
     subcommands: [
       GUICommand.self, WizardCommand.self, FeaturesCommand.self, StatusCommand.self,
@@ -76,16 +77,27 @@ extension PolicyCommand {
 
 private struct FeaturesCommand: PolicyCommand {
   static let operation = Command.features
-  static let abstract = "List feature names and their preference, profile, and model controls"
+  static let abstract = "List features and their preference, profile, and model controls"
   @OptionGroup var options: PolicyOptions
+}
+
+private struct FeatureSelection: ParsableArguments {
+  @Argument(help: "Feature names or 'all' (default: all)", completion: .features)
+  var features: [String] = []
+
+  func modelAssets() throws -> [ModelAssetSet] {
+    let catalog = try Catalog.load()
+    let names = try catalog.selectedFeatureNames(features, defaultingToAll: true)
+    return try catalog.modelAssets(catalog.assetSets(for: names).sorted())
+  }
 }
 
 private struct StatusCommand: PolicyCommand {
   static let operation = Command.status
   static let abstract = "Show desired policy and observed preferences as JSON"
   @OptionGroup var options: PolicyOptions
-  @Argument(help: "Feature names or 'all'; omit to inspect every feature", completion: .features)
-  var features: [String] = []
+  @OptionGroup var selection: FeatureSelection
+  var features: [String] { selection.features }
 }
 
 private struct FeatureChangeOptions: ParsableArguments {
@@ -139,31 +151,32 @@ private struct ProfileCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "profile", abstract: "Generate or inspect configuration profiles",
     discussion: """
-      Profile status reports installed metadata, not enforced settings.
-      It exits 0 when installed and 1 when absent; query failures are errors.
-      Apple deprecated the legacy AI restrictions in macOS 26.4.
-      Their MDM replacements require supervised enrollment. Local profiles still
-      supply forced preferences. Replace older Pared profiles that redirect model
-      downloads, as those redirects can also affect macOS updates.
+      'profile status' checks installation, not enforcement. It exits 0 if
+      installed and 1 if absent. Query failures are errors.
+
+      macOS 26.4 deprecated the legacy AI restrictions. Their MDM replacements
+      require supervised enrollment. Local profiles still enforce preferences.
+      Replace older Pared profiles that redirect model downloads. These
+      redirects can delay macOS updates.
       """,
     subcommands: [ProfileShowCommand.self, ProfileOpenCommand.self, ProfileStatusCommand.self])
 }
 
 private struct ProfileShowCommand: PolicyCommand {
   static let operation = Command.profile
-  static let abstract = "Print the configuration profile without installing it"
+  static let abstract = "Print the profile without installing it"
   @OptionGroup var options: PolicyOptions
 }
 
 private struct ProfileOpenCommand: PolicyCommand {
   static let operation = Command.openProfile
-  static let abstract = "Generate a profile and open System Settings for installation"
+  static let abstract = "Generate a profile and open it in System Settings"
   @OptionGroup var options: PolicyOptions
 }
 
 private struct ProfileStatusCommand: PolicyCommand {
   static let operation = Command.profileStatus
-  static let abstract = "Show whether the Pared profile is installed, without sudo"
+  static let abstract = "Check installation and legacy model download redirects"
   @OptionGroup var options: PolicyOptions
 }
 
@@ -171,17 +184,23 @@ private struct ModelsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "models", abstract: "Inspect, download, or remove model sets",
     discussion: """
-      Cleanup removes sets only when all known consumers are disabled.
-      Cleanup checks remaining model folders. Remaining folders exit 1;
-      unavailable verification after an accepted removal request exits 3.
-      Folder access errors do not prove models are in use. Check Full Disk Access
-      for the app running Pared, reopen it, then check models status again.
-      System-protected model folders can remain inaccessible with sudo and
-      Full Disk Access; neither supplies restricted Apple entitlements.
-      For confirmed locks, close affected apps or restart before checking again.
+      Test service access with 'pared models check'. Cleanup and download
+      exit 69 if the check fails. Never retry an interrupted request without
+      checking 'pared models status' first.
+
+      Cleanup requires all known consumers of a set to be disabled. It exits 1
+      if folders remain or 3 if macOS accepts removal but Pared can't verify it.
+      For confirmed locks, close affected apps or restart, then check again.
+
+      Access errors don't prove models are in use. Check Full Disk Access for
+      the app running Pared. Reopen it and run 'pared models status'. Protected
+      folders may require Apple entitlements that neither sudo nor Full Disk
+      Access grants.
+
       Download requires an enabled feature with a catalog download mapping.
-      An accepted request does not mean the download has finished.
-      Status reports a snapshot, not live progress; query or inventory errors exit 1.
+      An accepted request doesn't mean the download finished.
+      Status shows a snapshot, not live progress. It exits 1 on query or
+      inventory errors.
       """,
     subcommands: [
       ModelsStatusCommand.self, ModelsDownloadCommand.self, ModelsCleanupCommand.self,
@@ -209,42 +228,40 @@ private struct ModelsStatusCommand: PolicyCommand {
   static let operation = Command.models
   static let abstract = "Show model snapshots and local asset directories as JSON"
   @OptionGroup var options: PolicyOptions
-  @Argument(help: "Feature names or 'all'; omit to inspect every feature", completion: .features)
-  var features: [String] = []
+  @OptionGroup var selection: FeatureSelection
+  var features: [String] { selection.features }
 }
 
 private struct ModelsInventoryCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "inventory",
-    abstract: "Ask Apple's daemon for asset paths and parsed metadata",
+    abstract: "List asset paths and metadata from Apple's daemon",
     discussion: """
-      Directory names are complete only when filesystem metadata accounts for
-      every entry. Metadata is the daemon's parsed view, not the original
-      Info.plist or XML catalog bytes. Decryption keys are omitted.
-      This command does not subscribe, download, remove assets, or hold locks.
-      Incomplete directory coverage exits 1 and remains labeled incomplete.
-      For reported assets, this fetches Apple's published metadata over the network
-      and matches exact installed assets. It sends the device model and OS version,
-      without device identifiers. Verified empty inventories need no catalog request.
-      Unmatched or ambiguous catalog metadata exits 1; local file bytes remain unread.
+      The daemon returns parsed metadata, not raw Info.plist or catalog XML.
+      Pared omits decryption keys and doesn't read local asset contents.
+      It doesn't subscribe to, download, lock, or remove assets.
+
+      Pared sends Apple the device model and OS version, not device identifiers,
+      to match reported assets against Apple's catalog. A verified empty
+      inventory skips this request.
+
+      Pared marks the listing incomplete unless filesystem metadata accounts
+      for every entry. It exits 1 for incomplete listings or assets without
+      a unique, exact catalog match.
       """)
-  @Argument(help: "Feature names or 'all'; omit to inspect every feature", completion: .features)
-  var features: [String] = []
-  @Option(help: "Inspect a specific UAF asset type instead of selecting features")
+  @OptionGroup var selection: FeatureSelection
+  @Option(help: "Inspect one UAF asset type instead of features")
   var assetType: String?
 
   mutating func run() async throws {
     let types: [String]
     if let assetType {
-      guard features.isEmpty,
+      guard selection.features.isEmpty,
         assetType.wholeMatch(of: #/com\.apple\.MobileAsset\.UAF\.[A-Za-z0-9._-]*/#) != nil
       else { throw ValidationError("Use --asset-type with a UAF type and no feature names") }
       types = [assetType]
     } else {
-      let catalog = try Catalog.load()
-      let names = try catalog.selectedFeatureNames(features, defaultingToAll: true)
-      let targets = catalog.assetSets(for: names)
-      types = try catalog.modelAssets(targets).map(\.assetType)
+      types = try selection.modelAssets().map(\.assetType)
     }
     let broker = ModelBrokerInventory()
     var reports: [ModelInventoryReport] = []
@@ -258,22 +275,18 @@ private struct ModelsInventoryCommand: AsyncParsableCommand {
 
 private struct ModelsHoldersCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "holders", abstract: "Inspect apps and services with selected model files open",
-    discussion:
-      "Observed open files do not prove which process blocked removal. Process visibility depends on your privileges; missing entries do not prove that models have no locks. This command does not quit apps or remove models."
-  )
-  @Argument(help: "Feature names or 'all'; omit to inspect every feature", completion: .features)
-  var features: [String] = []
+    commandName: "holders", abstract: "List apps and services with selected model files open",
+    discussion: """
+      Open files don't identify which process blocked removal. Your privileges
+      may hide processes, so an empty list doesn't rule out locks.
+      Pared won't quit apps or remove models.
+      """)
+  @OptionGroup var selection: FeatureSelection
 
   mutating func run() async throws {
-    let catalog = try Catalog.load()
-    let names = try catalog.selectedFeatureNames(features, defaultingToAll: true)
-    let targets = catalog.assetSets(for: names)
-    let holders = try await modelHolders(catalog.modelAssets(targets))
+    let holders = try await modelHolders(selection.modelAssets())
     FileHandle.standardOutput.write(try jsonData(holders))
-    report(
-      "Open-file snapshot only; visibility depends on privileges. This command does not quit processes."
-    )
+    report("Privileges limit which open files appear. Pared didn't quit any processes.")
   }
 }
 
@@ -282,17 +295,18 @@ private struct ModelsDownloadCommand: PolicyCommand {
   static let abstract = "Ask Apple to download models for enabled features"
   @OptionGroup var options: PolicyOptions
   @Argument(help: "Enabled feature names or 'all'", completion: .features) var features: [String]
-  @Flag(help: "Preview download requests without sending them") var dryRun = false
+  @Flag(help: "Check and preview local model mappings without sending requests")
+  var dryRun = false
 }
 
 private struct ModelsCleanupCommand: PolicyCommand {
   static let operation = Command.cleanup
   static let abstract = "Remove only models whose known consumers are disabled"
   @OptionGroup var options: PolicyOptions
-  @Argument(help: "Feature names or 'all'; omit to consider every feature", completion: .features)
+  @Argument(help: "Feature names or 'all' (default: all)", completion: .features)
   var features: [String] = []
   @Flag(help: "Print eligible model sets without removing them") var dryRun = false
-  @Flag(help: "Review matching and skipped model sets as JSON without removing them")
+  @Flag(help: "List matching and skipped sets as JSON without removing them")
   var review = false
   @Option(
     name: .customLong("asset-set"),
@@ -320,18 +334,17 @@ private struct ModelsCheckCommand: PolicyCommand {
 
 private struct WizardCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "wizard", abstract: "Open the guided installation and feature setup menu",
+    commandName: "wizard", abstract: "Open guided installation and feature setup",
     discussion: """
-      Choose guided setup to choose features, apply the profile in System Settings,
-      review optional model cleanup, and install the command. Skip any step or return
-      to the menu. Completed actions are kept. In the wizard, --policy can also
-      name a new policy file.
+      Choose features, install the profile, review optional model cleanup,
+      and install the command. Skip any step or return to the menu without
+      undoing completed actions. The wizard accepts new paths for --policy.
 
-      Nothing changes until you confirm an action. Use arrow keys to move and Enter
-      to select; Space toggles features and / searches. Review the complete feature
-      policy, make more changes, or discard the draft before saving. Installing
-      the command does not change feature settings or remove models. Profile
-      installation still requires your approval in System Settings.
+      Use arrows to move, Enter to select, Space to toggle features, and /
+      to search. Review, edit, or discard the full policy before saving.
+
+      Nothing changes until you confirm. Approve the profile in System Settings.
+      Installing the command leaves feature settings and models unchanged.
       """)
 
   @OptionGroup var options: PolicyOptions

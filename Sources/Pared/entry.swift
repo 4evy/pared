@@ -7,12 +7,11 @@ public enum ParedMain {
   @MainActor
   public static func main(updater: (any ParedUpdateControlling)? = nil) async {
     updateController = updater
-    let arguments = Array(CommandLine.arguments.dropFirst())
-    if arguments.isEmpty && Bundle.main.bundleURL.pathExtension == "app" {
+    if CommandLine.argc == 1 && Bundle.main.bundleURL.pathExtension == "app" {
       ParedApp.main()
     } else {
       do {
-        var command = try ParedCLI.parseAsRoot(arguments)
+        var command = try ParedCLI.parseAsRoot()
         if var asyncCommand = command as? AsyncParsableCommand {
           try await asyncCommand.run()
         } else {

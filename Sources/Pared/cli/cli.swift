@@ -46,7 +46,7 @@ func executeCommand(
         )
       })
     FileHandle.standardOutput.write(try jsonData(status))
-    report("Desired policy is not proof of runtime enforcement. Null means no observed preference.")
+    report("Status shows the desired policy, not enforcement. Null means no observed preference.")
   case .profile: FileHandle.standardOutput.write(try profileData(policy: policy, catalog: catalog))
   case .openProfile:
     try openProfileInstallation(policy: policy, catalog: catalog)
@@ -57,22 +57,21 @@ func executeCommand(
   case .download:
     return try recoverModels(names, policy: policy, catalog: catalog, dryRun: dryRun)
   case .models:
-    let targets = catalog.assetSets(for: names)
-    let statuses = try modelStatus(targets, catalog: catalog)
+    let statuses = try modelStatus(catalog.assetSets(for: names).sorted(), catalog: catalog)
     FileHandle.standardOutput.write(try jsonData(statuses))
     return statuses.contains(where: \.hasErrors)
       ? .failure : .success
   case .cleanup:
-    let requested = Set(catalog.assetSets(for: names))
-    var targets = policy.cleanupTargets(catalog).filter { requested.contains($0) }
+    let requested = catalog.assetSets(for: names)
+    var targets = policy.cleanupTargets(catalog).filter(requested.contains)
     if let reviewedAssetSets {
       let selection = Set(reviewedAssetSets)
       guard !selection.isEmpty,
         selection.count == reviewedAssetSets.count,
-        selection.isSubset(of: Set(targets))
+        selection.isSubset(of: targets)
       else {
         throw CLIError(
-          "Every selected asset set must be unique and eligible under the policy; no request sent")
+          "Select only eligible asset sets, without duplicates; no request sent")
       }
       targets = reviewedAssetSets.sorted()
     }
@@ -104,7 +103,7 @@ func persistPolicyChanges(
   reportArtifacts: Bool = true
 ) throws {
   if url.resolvingSymlinksInPath().path.hasPrefix("/nix/store/") {
-    throw CLIError("This policy is managed by Nix; change programs.pared.features and reactivate")
+    throw CLIError("Nix manages this policy. Change programs.pared.features and reactivate.")
   }
   let directory = url.deletingLastPathComponent()
   let outputs: InlineArray<
@@ -125,7 +124,7 @@ func persistPolicyChanges(
       outputs[$0].url.standardizedFileURL.resolvingSymlinksInPath() == policyURL
     })
   else {
-    throw CLIError("The policy path conflicts with a generated artifact; choose another filename")
+    throw CLIError("Policy path conflicts with a generated file. Choose another filename.")
   }
   try policy.save(url)
   for index in outputs.indices {
@@ -142,7 +141,7 @@ func persistPolicyChanges(
   try applyPreferences(policy: policy, catalog: catalog, names: names, reset: reset)
   if reportArtifacts {
     report(
-      "Relaunch affected apps or log in again. Models may need downloading. Nix-managed settings must also be changed in Nix."
+      "Reopen affected apps or log in again. You may need to download models. Update Nix-managed settings in Nix too."
     )
   }
 }
