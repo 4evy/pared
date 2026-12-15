@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## 2.3.0 — 2026-12-15
+
 ### Added
 
+- `pared models check` checks model service access without downloading or
+  removing models
 - `pared disable all --keep siri --keep writingTools` turns on selected
   features and disables the rest in one step
-- Review preferences that differ from saved choices in the app or `pared
-  status`. Reapply individual features in the app or with `pared apply siri`
+- Review preferences that differ from saved choices in the app or with
+  `pared status`. Reapply one feature in the app or with `pared apply siri`
 - Keep or request models for Image Wand, Photos Memories, Shortcuts, Voice
   Control AI, and Audio Intelligence without changing app settings
 - The app and `pared profile status` warn about legacy download redirects that
@@ -18,6 +22,11 @@
 
 ### Changed
 
+- The app overview brings feature settings, profile setup, model removal,
+  and downloads together
+- The wizard keeps selections while you search and lets you review changes
+  one page at a time
+- The online manual now supports search and light and dark modes
 - CLI and app builds require Swift 6.4, matching the Nix toolchain
 
 ### Fixed

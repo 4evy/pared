@@ -1,7 +1,7 @@
 class Pared < Formula
   desc "Manage Apple Intelligence features and remove unused models"
   homepage "https://github.com/4evy/pared"
-  url "https://github.com/4evy/pared.git", tag: "2.2.0"
+  url "https://github.com/4evy/pared.git", tag: "2.3.0"
   head "https://github.com/4evy/pared.git", branch: "master"
 
   depends_on xcode: ["27.0", :build]
