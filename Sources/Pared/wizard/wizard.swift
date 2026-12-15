@@ -621,13 +621,8 @@ private struct Wizard {
             try verifyPolicyUnchanged(policy)
             let messages = try await quitModelHolders(holders, assets: assets)
             for message in messages { report(message) }
-            let checked = verifyModelRemoval(
-              assets,
-              titles: Dictionary(
-                uniqueKeysWithValues: assets.map {
-                  ($0.name, catalog.modelTitle($0.name))
-                }))
-            ui.info("Folders checked again. Review removal again if folders remain.")
+            let checked = verifyModelRemoval(assets, catalog: catalog)
+            ui.info("Folders rechecked. If any remain, review removal again.")
             return (checked == .success ? .success : result, true)
           }
         }

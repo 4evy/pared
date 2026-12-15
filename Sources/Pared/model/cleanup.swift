@@ -2,7 +2,67 @@ import AssetBridge
 import Foundation
 
 func checkService(catalog: Catalog) -> ExitStatus {
-  resetModels([UnifiedAssets.checkTarget], catalog: catalog)
+  guard paredAssetRuntimeIsAvailable() else {
+    report("Cannot load UnifiedAssetFramework")
+    return .unavailable
+  }
+  do {
+    for name in catalog.assetTypes.keys {
+      try catalog.modelAsset(name).validateConfiguration()
+    }
+  } catch {
+    report(String(describing: error))
+    return .unavailable
+  }
+  guard modelServiceAvailable() else { return .unavailable }
+  report("Reached reset handler with a nonexistent set; no real assets selected")
+  return .success
+}
+
+// Matching local interfaces don't prove service access. Probe before
+// cancelling subscriptions or sending any real model requests
+func modelServiceAvailable() -> Bool {
+  let reply = Reply<Bool>()
+  guard
+    let service = ParedOperationService(errorHandler: { error in
+      let failure = error as NSError
+      reply.finish(
+        false,
+        message:
+          "Cannot reach Apple’s model service (\(failure.domain) \(failure.code)). "
+          + "No model changes requested.")
+    })
+  else {
+    report("Required private XPC interface is unavailable; no model changes requested")
+    return false
+  }
+  defer { service.invalidate() }
+  var sendError: NSError?
+  let sent = paredPerformReset(
+    service, [UnifiedAssets.checkTarget],
+    { error in
+      let error = error as NSError?
+      let missing = error?.userInfo[UnifiedAssets.checkTarget] as? NSError
+      let reachedHandler =
+        error?.domain == UnifiedAssets.errorDomain
+        && error?.code == UnifiedAssets.missingConfigurationCode
+        && missing?.localizedFailureReason == UnifiedAssets.missingConfigurationReason
+      reply.finish(
+        reachedHandler,
+        message: reachedHandler
+          ? nil
+          : "Unexpected model service reply; no model changes requested: \(String(describing: error))"
+      )
+    }, &sendError)
+  guard sent else {
+    report("Cannot send model service check: \(String(describing: sendError))")
+    return false
+  }
+  guard let available = reply.wait(timeout: UnifiedAssets.replyTimeout) else {
+    report("Model service check timed out; no model changes requested")
+    return false
+  }
+  return available
 }
 
 func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
@@ -14,62 +74,49 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
     report("Cannot load UnifiedAssetFramework")
     return .unavailable
   }
-  let check = targets == [UnifiedAssets.checkTarget]
   let assets: [ModelAssetSet]
   do {
-    assets = try catalog.modelAssets(check ? catalog.assetTypes.keys.sorted() : targets)
+    assets = try catalog.modelAssets(targets)
     for asset in assets { try asset.validateConfiguration() }
   } catch {
     report(String(describing: error))
     return .unavailable
   }
-  if !check {
-    let broker = ModelBrokerInventory()
-    // Warn before cancelling subscriptions or requesting removal, since the
-    // reset reply cannot substitute for an unreadable payload inventory
-    for asset in assets {
-      do {
-        _ = try modelPayloadDirectories(assetType: asset.assetType, broker: broker)
-      } catch {
-        let reason =
-          modelInventoryAccessDenied(error)
-          ? "macOS denied access to the model folder"
-          : error.localizedDescription
-        report(
-          "\(catalog.modelTitle(asset.name)): \(reason). Folder verification is unavailable before removal. The request can proceed, but an accepted reply alone will not confirm deletion."
-        )
-      }
+  guard modelServiceAvailable() else { return .unavailable }
+  let broker = ModelBrokerInventory()
+  // Warn before cancelling subscriptions or requesting removal, since the
+  // reset reply cannot substitute for an unreadable payload inventory
+  for asset in assets {
+    do {
+      _ = try modelPayloadDirectories(assetType: asset.assetType, broker: broker)
+    } catch {
+      let reason =
+        modelInventoryAccessDenied(error)
+        ? "macOS denied access to the model folder"
+        : error.localizedDescription
+      report(
+        "\(catalog.modelTitle(asset.name)): \(reason). Proceeding without a pre-removal folder check. An accepted request won't confirm deletion."
+      )
     }
-    // Cancel Pared's subscriptions for the selected sets so they do not request
-    // the models again; leave subscriptions owned by Apple or other apps alone
-    let selected = Set(targets)
-    let requests = catalog.features.values.compactMap { feature -> String? in
-      guard let recovery = feature.recovery, recovery.subscriber == UnifiedAssets.subscriber,
-        !selected.isDisjoint(with: feature.assetSets)
-      else { return nil }
-      return recovery.name
-    }
-    let result = unsubscribeModelRequests(requests, subscriber: UnifiedAssets.subscriber)
-    guard result == .success else { return result }
   }
+  // Cancel Pared's subscriptions for the selected sets so they do not request
+  // the models again; leave subscriptions owned by Apple or other apps alone
+  let selected = Set(targets)
+  let requests = catalog.features.values.compactMap { feature -> String? in
+    guard let recovery = feature.recovery, recovery.subscriber == UnifiedAssets.subscriber,
+      !selected.isDisjoint(with: feature.assetSets)
+    else { return nil }
+    return recovery.name
+  }
+  let cancelled = unsubscribeModelRequests(requests, subscriber: UnifiedAssets.subscriber)
+  guard cancelled == .success else { return cancelled }
   // Never omit AssetSets: the server interprets nil as every asset set
   let resetStarted = Date()
   let result = modelOperation(.reset(assetSets: targets)) { error, reply in
-    if check {
-      let missing = error?.userInfo[UnifiedAssets.checkTarget] as? NSError
-      let reachedHandler =
-        error?.domain == UnifiedAssets.errorDomain
-        && error?.code == UnifiedAssets.missingConfigurationCode
-        && missing?.localizedFailureReason == UnifiedAssets.missingConfigurationReason
-      reply.finish(
-        reachedHandler ? .success : .failure,
-        message: reachedHandler
-          ? "Reached reset handler with a nonexistent set; no real assets selected"
-          : "Could not reach the reset handler: \(String(describing: error))")
-    } else if let error {
+    if let error {
       if removalHasLocks(error) {
         report(
-          "macOS reported locks during removal. Its reset routine can retain that error after attempting forced removal, so check model folders before assuming the locks remain."
+          "macOS reported locks. The error can persist after forced removal. Check model folders before assuming locks remain."
         )
       }
       reply.finish(
@@ -77,25 +124,23 @@ func resetModels(_ targets: [String], catalog: Catalog) -> ExitStatus {
     } else {
       reply.finish(
         .success,
-        message: "macOS accepted the removal request; checking whether model folders remain")
+        message: "macOS accepted the removal request. Checking for remaining model folders…")
     }
   }
   // Do not follow an unknown transport outcome with another request or label
   // daemon acknowledgement as deletion. Inventory reads do not hold UAF locks
-  guard !check, result == .success || result == .failure else { return result }
-  let titles = Dictionary(
-    assets.map { ($0.name, catalog.modelTitle($0.name)) }, uniquingKeysWith: { first, _ in first })
-  let inventory = verifyModelRemoval(assets, titles: titles)
+  guard result == .success || result == .failure else { return result }
+  let inventory = verifyModelRemoval(assets, catalog: catalog)
   // Reset can retain its initial lock error after forced removal succeeds
   // A readable, empty inventory establishes the requested outcome anyway
   if inventory == .success { return .success }
   if inventory == .verificationUnavailable {
-    let types = Set(assets.map(\.assetType))
+    let types = Set(assets.lazy.map(\.assetType))
     let evidence = modelEliminationEvidence(since: resetStarted, assetTypes: types)
     if evidence.assetTypes == types {
       report(ModelEliminationEvidence.confirmation)
       report(
-        "The daemon reported no remaining matching payload descriptors or locked payloads. Direct folder verification and reclaimed disk space remain unavailable."
+        "The daemon reported no remaining matching payload descriptors or locked payloads. Pared couldn't verify folders or measure reclaimed space."
       )
       return .verificationUnavailable
     }
@@ -122,13 +167,12 @@ private enum ModelRemovalObservation: Hashable {
 }
 
 func verifyModelRemoval(
-  _ assets: [ModelAssetSet], root: URL = UnifiedAssets.assetDirectory,
-  titles: [String: String] = [:]
+  _ assets: [ModelAssetSet], catalog: Catalog, root: URL = UnifiedAssets.assetDirectory
 ) -> ExitStatus {
   let broker = ModelBrokerInventory()
   let observations = Set(
     assets.map { asset -> ModelRemovalObservation in
-      let title = titles[asset.name] ?? asset.name
+      let title = catalog.modelTitle(asset.name)
       do {
         let paths = try modelPayloadDirectories(
           assetType: asset.assetType, root: root, broker: broker)
@@ -152,14 +196,14 @@ func verifyModelRemoval(
     report("No model folders remain for the selected sets; reclaimed disk space was not measured")
   }
   if accessDenied {
-    report("A folder access error does not mean models are in use or that removal failed.")
+    report("Access errors don't prove models are in use or removal failed.")
     report(
-      "Check Full Disk Access in System Settings > Privacy & Security for the current Pared build or terminal app, then reopen it. System-protected model storage can also require restricted entitlements that sudo and Full Disk Access cannot supply. Run pared models status to check again without repeating removal."
+      "Check System Settings > Privacy & Security > Full Disk Access for this Pared build or terminal app. Reopen it and run 'pared models status' without repeating removal. Protected folders may require Apple entitlements that neither sudo nor Full Disk Access grants."
     )
   }
   if remaining {
     report(
-      "macOS may still be finishing removal or keeping models in use. Check pared models status again; if folders remain, inspect MobileAsset deletion logs for locks before closing apps or restarting."
+      "macOS may still be removing or using models. Run 'pared models status'. If folders remain, check MobileAsset deletion logs for locks before closing apps or restarting."
     )
   } else if unreadable {
     report("Removal is unverified; Pared could not inspect every selected model folder.")
