@@ -6,42 +6,38 @@
 }:
 {
   options.programs.pared = {
-    enable = lib.options.mkEnableOption "pared Apple Intelligence restrictions and preferences";
+    enable = lib.options.mkEnableOption "Pared’s Apple Intelligence controls";
     cleanupOnActivation = lib.options.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        During activation, remove models whose known consumers are all disabled.
-        Skip cleanup when the policy matches the last successful cleanup.
-        The cleanup record is stored in
-        /var/db/pared/cleaned-policy.json for nix-darwin, or
-        $XDG_STATE_HOME/pared/cleaned-policy.json for Home Manager.
-        Failures retry on the next activation. macOS can download models again.
+        Remove models on activation if all known consumers are off.
+        Skip unchanged policies after success. Retry failures on the next
+        activation. macOS can download models again.
+        Cleanup record: /var/db/pared/cleaned-policy.json (nix-darwin) or
+        $XDG_STATE_HOME/pared/cleaned-policy.json (Home Manager).
       '';
     };
     package = lib.options.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../package.nix { };
       defaultText = lib.options.literalExpression "pkgs.callPackage <pared/nix/package.nix> { }";
-      description = "The pared executable package.";
+      description = "Pared CLI package.";
     };
     defaultState = lib.options.mkOption {
       type = lib.types.nullOr lib.types.bool;
       default = false;
       description = ''
-        State for features not listed in features. true enables a feature,
-        false disables it, and null omits it from generated settings.
-        The default disables every feature without an explicit override.
+        Default for unlisted features: true enables, false disables,
+        and null leaves them unmanaged.
       '';
     };
     features = lib.options.mkOption {
       default = { };
       description = ''
-        Override defaultState for individual features. true enables a feature,
-        false disables it, and null leaves it unmanaged. Changing a value to
-        null does not remove preferences written earlier. Rebuild and install
-        the replacement profile to update managed controls. Rebuilding alone
-        does not replace an installed profile.
+        Override defaultState per feature: true for on, false for off,
+        null for unmanaged. Unmanaged features keep existing preferences.
+        After rebuilding, install the replacement profile manually.
       '';
       type = lib.types.submodule {
         options = lib.attrsets.mapAttrs (

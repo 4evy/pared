@@ -47,7 +47,7 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
   meta = {
-    description = "Disable Apple Intelligence features and remove downloaded generative models";
+    description = "Manage Apple Intelligence features and remove unused models";
     mainProgram = "pared";
     platforms = lib.systems.doubles.darwin;
   };
