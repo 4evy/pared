@@ -26,7 +26,7 @@ SOFTWARE.
 Third-party licenses
 ====================
 
-Noora 0.57.3 — https://github.com/tuist/Noora
+Noora 0.57.9 — https://github.com/tuist/Noora
 =============================================
 
 MIT License
@@ -315,7 +315,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Swift Log 1.15.0 — https://github.com/apple/swift-log
+Swift Log 1.17.2 — https://github.com/apple/swift-log
 =====================================================
 
 Apache License
@@ -558,6 +558,8 @@ scripts from SwiftNIO.
   * HOMEPAGE:
     * https://github.com/apple/swift-nio
 
+Swift Algorithms 1.2.1 — https://github.com/apple/swift-algorithms
+Swift Numerics 1.1.1 — https://github.com/apple/swift-numerics
 Swift Argument Parser 1.8.2 — https://github.com/apple/swift-argument-parser
 ============================================================================
 
@@ -773,7 +775,7 @@ Swift Argument Parser 1.8.2 — https://github.com/apple/swift-argument-parser
     you may redistribute such product without providing attribution as would
     otherwise be required by Sections 4(a), 4(b) and 4(d) of the License.
 
-Swift Subprocess 1.0.0 — https://github.com/swiftlang/swift-subprocess
+Swift Subprocess 1.0.3 — https://github.com/swiftlang/swift-subprocess
 ======================================================================
 
                                  Apache License
@@ -978,7 +980,7 @@ Swift Subprocess 1.0.0 — https://github.com/swiftlang/swift-subprocess
    See the License for the specific language governing permissions and
    limitations under the License.
 
-Swift System 1.8.1 — https://github.com/apple/swift-system
+Swift System 1.9.1 — https://github.com/apple/swift-system
 ==========================================================
 
                                  Apache License
