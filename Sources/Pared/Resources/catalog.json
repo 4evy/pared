@@ -7,7 +7,7 @@
         "title": "Siri",
         "symbol": "waveform",
         "group": "Siri & Writing",
-        "note": "Siri AI (Beta) and voice activation are separate choices. Keeping Siri on retains its shared models. macOS may keep Siri background services running even when Siri is off."
+        "note": "Siri keeps its shared models when on. Siri services can run even when off. Set Siri AI and voice activation separately."
       },
       "preferences": [
         {
@@ -28,12 +28,12 @@
       "assetSets": ["com.apple.modelcatalog"]
     },
     "siriAI": {
-      "description": "Choose a Siri version on macOS 27 or later",
+      "description": "Siri AI or Siri Classic (macOS 27+)",
       "display": {
         "title": "Siri AI (Beta)",
         "symbol": "waveform",
         "group": "Siri & Writing",
-        "note": "Off selects Siri Classic. On allows Siri AI where available. This choice does not turn Siri or Apple Intelligence on or off."
+        "note": "Off selects Siri Classic. On allows Siri AI where available. Neither toggles Siri or Apple Intelligence."
       },
       "preferences": [
         {
@@ -145,6 +145,31 @@
         "minimumOSMajorVersion": 27
       }
     },
+    "imageWand": {
+      "description": "Image Wand models, not drawing or Notes settings",
+      "display": {
+        "title": "Image Wand",
+        "symbol": "wand.and.stars",
+        "group": "Apps",
+        "wizardTitle": "Image Wand models",
+        "downloadPurpose": "Generate images from sketches and notes"
+      },
+      "preferences": [],
+      "restrictions": [],
+      "declarations": [],
+      "assetSets": [
+        "com.apple.MobileAsset.UAF.FM.Visual",
+        "com.apple.modelcatalog"
+      ],
+      "recovery": {
+        "subscriber": "org.pared",
+        "name": "imageWand",
+        "usageAliases": {
+          "com.apple.PaperKit.ImageGeneration": "language_en"
+        },
+        "additionalAssetSets": ["com.apple.MobileAsset.UAF.FM.Overrides"]
+      }
+    },
     "mailSmartReplies": {
       "description": "Mail smart replies",
       "display": {
@@ -159,7 +184,7 @@
       "assetSets": ["com.apple.modelcatalog"]
     },
     "mailSummaries": {
-      "description": "Summarize messages on request in Mail",
+      "description": "On-demand summaries in Mail",
       "display": {
         "title": "Mail Summaries",
         "symbol": "envelope",
@@ -172,7 +197,7 @@
       "assetSets": ["com.apple.modelcatalog"]
     },
     "mailAutomaticSummaries": {
-      "description": "Show automatic message summaries in Mail",
+      "description": "Automatic summaries in Mail",
       "display": {
         "title": "Automatic Mail Summaries",
         "symbol": "envelope",
@@ -336,7 +361,7 @@
       ]
     },
     "calendarIntelligence": {
-      "description": "Edit Calendar and Reminders using natural language (macOS 27+)",
+      "description": "Natural language edits in Calendar and Reminders (macOS 27+)",
       "display": {
         "title": "Calendar Intelligence",
         "symbol": "calendar",
@@ -351,7 +376,7 @@
       "assetSets": ["com.apple.modelcatalog"]
     },
     "photosCleanup": {
-      "description": "Models used by Photos Clean Up; does not change Photos settings",
+      "description": "Clean Up models, not Photos settings",
       "display": {
         "title": "Photos Clean Up",
         "symbol": "sparkles",
@@ -371,8 +396,108 @@
         }
       }
     },
+    "photosMemories": {
+      "description": "Memory creation models, not Photos settings",
+      "display": {
+        "title": "Photos Memories",
+        "symbol": "photo.on.rectangle",
+        "group": "Apps",
+        "wizardTitle": "Photos memory creation models",
+        "downloadPurpose": "Create memory movies from descriptions in Photos"
+      },
+      "preferences": [],
+      "restrictions": [],
+      "declarations": [],
+      "assetSets": ["com.apple.modelcatalog"],
+      "recovery": {
+        "subscriber": "org.pared",
+        "name": "photosMemories",
+        "usageAliases": {
+          "memoryCreation.AssetCuration": "language_en",
+          "memoryCreation.GlobalTraits": "language_en",
+          "memoryCreation.PromptSuggestions": "default",
+          "memoryCreation.QueryUnderstanding": "language_en",
+          "memoryCreation.Storyteller": "language_en"
+        },
+        "additionalAssetSets": ["com.apple.MobileAsset.UAF.FM.Overrides"]
+      }
+    },
+    "shortcutsIntelligence": {
+      "description": "Models for actions and shortcut generation, not Shortcuts settings",
+      "display": {
+        "title": "Shortcuts Intelligence",
+        "symbol": "square.stack.3d.up",
+        "group": "Apps",
+        "wizardTitle": "Shortcuts AI models",
+        "downloadPurpose": "Generate shortcuts and use models in actions"
+      },
+      "preferences": [],
+      "restrictions": [],
+      "declarations": [],
+      "assetSets": ["com.apple.modelcatalog"],
+      "recovery": {
+        "subscriber": "org.pared",
+        "name": "shortcutsIntelligence",
+        "usageAliases": {
+          "Shortcuts.GenerativeShortcuts": "language_en",
+          "Shortcuts.AskAFMAction": "language_en",
+          "Shortcuts.AskAFMAction.image": "language_en",
+          "Shortcuts.AskAFMAction.automated": "language_en",
+          "Shortcuts.AskAFMAction.automated.image": "language_en",
+          "com.apple.Shortcuts.AskAFMAction3B": "language_en"
+        },
+        "additionalAssetSets": [
+          "com.apple.MobileAsset.UAF.FM.Overrides",
+          "com.apple.MobileAsset.UAF.Shortcuts.Generator"
+        ]
+      }
+    },
+    "voiceControlAI": {
+      "description": "Voice Control models, not accessibility or dictation settings",
+      "display": {
+        "title": "Voice Control AI",
+        "symbol": "waveform",
+        "group": "System",
+        "wizardTitle": "Voice Control AI models",
+        "downloadPurpose": "Use AI commands in Voice Control"
+      },
+      "preferences": [],
+      "restrictions": [],
+      "declarations": [],
+      "assetSets": ["com.apple.modelcatalog"],
+      "recovery": {
+        "subscriber": "org.pared",
+        "name": "voiceControlAI",
+        "usageAliases": {
+          "VoiceControl.AI.Production": "language_en"
+        },
+        "additionalAssetSets": ["com.apple.MobileAsset.UAF.FM.Overrides"]
+      }
+    },
+    "audioIntelligence": {
+      "description": "Conversation extraction models, not audio settings",
+      "display": {
+        "title": "Audio Intelligence",
+        "symbol": "waveform.badge.magnifyingglass",
+        "group": "System",
+        "wizardTitle": "Conversation extraction models",
+        "downloadPurpose": "Extract conversations from audio"
+      },
+      "preferences": [],
+      "restrictions": [],
+      "declarations": [],
+      "assetSets": ["com.apple.modelcatalog"],
+      "recovery": {
+        "subscriber": "org.pared",
+        "name": "audioIntelligence",
+        "usageAliases": {
+          "audioIntelligence.IntelligentConversationExtraction": "language_en"
+        },
+        "additionalAssetSets": ["com.apple.MobileAsset.UAF.FM.Overrides"]
+      }
+    },
     "codeIntelligence": {
-      "description": "Models used for code generation; does not change app settings",
+      "description": "Code generation models, not app settings",
       "display": {
         "title": "Code Generation",
         "symbol": "chevron.left.forwardslash.chevron.right",
@@ -404,7 +529,7 @@
       }
     },
     "foundationModels": {
-      "description": "Shared foundation models; individual features have separate controls",
+      "description": "Shared foundation models, not individual feature settings",
       "display": {
         "title": "Core AI Models",
         "symbol": "cube.transparent",
@@ -424,6 +549,7 @@
         },
         "additionalAssetSets": [
           "com.apple.MobileAsset.UAF.FM.Overrides",
+          "com.apple.MobileAsset.UAF.FOVI",
           "com.apple.MobileAsset.UAF.Shortcuts.Generator"
         ],
         "minimumOSMajorVersion": 27
@@ -469,6 +595,7 @@
     "group.com.apple.mail": "EA0E23B7-D189-5689-B2A7-ABDFFDABC039"
   },
   "recoveryAssetTypes": {
+    "com.apple.MobileAsset.UAF.FOVI": "com.apple.MobileAsset.UAF.FOVI",
     "com.apple.MobileAsset.UAF.FM.Overrides": "com.apple.MobileAsset.UAF.FM.Overrides",
     "com.apple.MobileAsset.UAF.Shortcuts.Generator": "com.apple.MobileAsset.UAF.Shortcuts.Generator"
   }
