@@ -7,6 +7,8 @@ class Pared < Formula
   depends_on xcode: ["27.0", :build]
   depends_on macos: :golden_gate
 
+  env :std
+
   def install
     system "swift", "build", *std_swift_args
     # Keep the resource bundle beside the executable after the build tree is removed
