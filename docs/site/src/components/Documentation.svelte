@@ -122,9 +122,19 @@ const example = `{
         </li>
       </ul>
       <p>
-        Save, open <strong>Setup</strong>, and install the profile in System
-        Settings. Replace it after each change, including App Default.
-        Otherwise, the old restrictions stay in effect.
+        To apply changes to profile controls, including App Default, save
+        your choices, open <strong>Setup</strong>, and install the profile in
+        System Settings. You can make several changes before installing it
+        once. Until then, the old restrictions stay in effect.
+      </p>
+      <p>
+        <a class={inlineLink} href="https://support.apple.com/en-us/105120"
+          >Lockdown Mode</a
+        >
+        blocks manual profile installation. You can leave it on while editing
+        settings or updating Pared. An update doesn’t replace the installed
+        profile. If you choose to apply profile changes, turn off Lockdown
+        Mode, install the updated profile, then turn Lockdown Mode back on.
       </p>
       <p>
         Some restrictions require supervised MDM enrollment. See

@@ -100,10 +100,22 @@ pared profile open
 `enable`, `disable`, and `reset` save the policy and apply supported local
 preferences. They don’t download or remove models.
 
-Install the profile in System Settings after each change. Existing restrictions
-apply until you replace or remove the profile. Some
+To apply changes to profile controls, install the updated profile in System
+Settings. You can make several changes before installing it once. Existing
+restrictions apply until you replace or remove the profile. Some
 [controls require MDM](how-it-works.md#profile-compatibility).
 [Replace older profiles before updating macOS](how-it-works.md#replace-older-profiles-before-updating-macos).
+
+### Lockdown Mode
+
+[Lockdown Mode](https://support.apple.com/en-us/105120) blocks manual profile
+installation. You can leave it on while editing settings or updating Pared.
+Neither action replaces the installed profile. If a Pared update changes the
+profile, you only need to replace it to apply those changes.
+
+If you choose to install or replace the profile, turn off Lockdown Mode, run
+`pared profile open`, install the profile in System Settings, then turn
+Lockdown Mode back on.
 
 ## Remove downloaded models
 
