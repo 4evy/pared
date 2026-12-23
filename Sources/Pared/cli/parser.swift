@@ -18,6 +18,8 @@ struct ParedCLI: AsyncParsableCommand {
       Enable siriVoiceTrigger separately for voice activation.
       Siri services can keep running with Siri disabled.
       """,
+    version: String(decoding: PackageResources.VERSION, as: UTF8.self)
+      .trimmingCharacters(in: .whitespacesAndNewlines),
     subcommands: [
       GUICommand.self, WizardCommand.self, FeaturesCommand.self, StatusCommand.self,
       EnableCommand.self, DisableCommand.self, ResetCommand.self, ApplyCommand.self,

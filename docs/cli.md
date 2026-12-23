@@ -1,7 +1,7 @@
 # Pared CLI
 
-Requires Apple silicon and macOS 27+. Run `pared wizard` for interactive setup
-or `pared --help` for commands.
+Requires Apple silicon and macOS 27+. Run `pared wizard` for interactive setup,
+`pared --help` for commands, or `pared --version` to print the CLI version.
 
 ## Install
 

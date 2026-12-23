@@ -26,7 +26,7 @@ let package = Package(
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
         .product(name: "Subprocess", package: "swift-subprocess"),
       ],
-      resources: [.process("Resources")]),
+      resources: [.process("Resources"), .embedInCode("VERSION")]),
     .executableTarget(name: "ParedCLI", dependencies: ["Pared"]),
   ]
 )

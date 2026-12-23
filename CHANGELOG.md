@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `pared --version` prints the installed CLI version
+  ([#10](https://redirect.github.com/4evy/pared/issues/10))
+
 ## 2.3.0 — 2026-12-15
 
 ### Added
