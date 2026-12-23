@@ -2,10 +2,22 @@
 
 ## Unreleased
 
+## 2.4.0 — 2026-12-24
+
 ### Added
 
 - `pared --version` prints the installed CLI version
   ([#10](https://redirect.github.com/4evy/pared/issues/10))
+
+### Changed
+
+- The setup guide clarifies that Lockdown Mode can stay on while you update
+  Pared or edit settings. Turn it off only when installing or replacing the
+  profile ([#5](https://redirect.github.com/4evy/pared/issues/5))
+
+### Fixed
+
+- Homebrew builds with Swift 6.4
 
 ## 2.3.0 — 2026-12-15
 
