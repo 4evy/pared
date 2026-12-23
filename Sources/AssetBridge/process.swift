@@ -75,9 +75,7 @@ public func paredInspectProcess(_ pid: Int32, _ error: AutoreleasingUnsafeMutabl
     return nil
   }
   // Bind the executable lookup to this PID version, preventing PID reuse races
-  var token = audit_token_t()
-  token.val.5 = UInt32(pid)
-  token.val.7 = UInt32(bitPattern: info.unique.version)
+  var token = processToken(pid, UInt32(bitPattern: info.unique.version))
   var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
   let pathBytes = path.withUnsafeMutableBytes {
     proc_pidpath_audittoken(&token, $0.baseAddress, UInt32($0.count))
@@ -101,6 +99,15 @@ public func paredInspectProcess(_ pid: Int32, _ error: AutoreleasingUnsafeMutabl
     executable: executable)
 }
 
+// libsystem_kernel's proc_pidpath_audittoken reads the PID and PID version
+// at offsets 20 and 28. Use the same audit token layout for signal delivery
+private func processToken(_ pid: Int32, _ version: UInt32) -> audit_token_t {
+  var token = audit_token_t()
+  token.val.5 = UInt32(pid)
+  token.val.7 = version
+  return token
+}
+
 @_cdecl("ParedForceQuitProcess")
 public func bridgeForceQuitProcess(
   _ pid: Int32, _ version: UInt32, _ uid: UInt32, _ executable: NSString,
@@ -113,9 +120,7 @@ public func bridgeForceQuitProcess(
     processError(error, ESRCH)
     return false
   }
-  var token = audit_token_t()
-  token.val.5 = UInt32(pid)
-  token.val.7 = version
+  var token = processToken(pid, version)
   // This API returns the error code directly rather than a -1 sentinel
   let signalError = proc_signal_with_audittoken(&token, SIGKILL)
   guard signalError == 0 else {

@@ -12,12 +12,10 @@ private func validatedNativeSubscription(
   _ name: NSString, _ sets: NSDictionary, _ aliases: NSDictionary, _ manager: AnyObject,
   _ error: BridgeError
 ) -> AnyObject? {
+  let initializer = #selector(SubscriptionContract.initialize(_:sets:aliases:))
   guard let type = NSClassFromString("UAFAssetSetSubscription"),
     bridgeMethodMatches(
-      class_getInstanceMethod(type, NSSelectorFromString("initWithName:assetSets:usageAliases:")),
-      NSSelectorFromString("initWithName:assetSets:usageAliases:"),
-      contract(.subscription), true),
-    hasMethod(type, "supportsSecureCoding", .secureCoding),
+      class_getInstanceMethod(type, initializer), initializer, contract(.subscription), true),
     bridgeInstancesHaveDeclaredMethods(type, contract(.coding)),
     scalarBool(type, .supportsSecureCoding) == true
   else {
@@ -27,7 +25,7 @@ private func validatedNativeSubscription(
   }
   guard let native = initializeSubscription(type, name, sets, aliases),
     let object = native as? NSObject, object.isKind(of: type),
-    hasMethod(native, "isValid:error:", .subscription)
+    bridgeHasMethod(native, #selector(SubscriptionContract.valid(_:error:)), contract(.subscription))
   else {
     bridgeSetError(error, "Subscription validation interface unavailable")
     return nil

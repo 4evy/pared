@@ -25,33 +25,40 @@ enum BridgeContract: String {
   case coding = "NSCoding"
 }
 
-// Let the compiler generate selector encodings, including platform BOOL types
-// AnyObject keeps object encodings open; returned values are checked separately
-@objc private protocol ConfigurationManagerContract {
+// tools/inspect reports live encodings, property attributes and unslid IMPs
+// for comparison in Ghidra
+// These protocols describe signatures, not conformance. Foundation types name
+// the expected values but still encode as @, so check the actual objects too
+
+// UnifiedAssetFramework: UAFConfigurationManager → UAFAssetSetConfiguration
+@objc protocol ConfigurationManagerContract {
   static func defaultManager() -> AnyObject?
   @objc(getAssetSet:) func assetSet(_ name: NSString) -> AnyObject?
   @objc(getAssetSetUsagesForUsageAlias:usageAliasValue:) func usages(
     _ alias: NSString, value: NSString
-  ) -> AnyObject?
+  ) -> NSDictionary?
 }
 
 @objc private protocol AssetSetUsageContract {
-  var usageTypes: AnyObject? { get }
-  var usageValues: AnyObject? { get }
+  var usageTypes: NSArray? { get }
+  var usageValues: NSDictionary? { get }
 }
 
 @objc private protocol AssetSetConfigurationContract {
-  var autoAssetType: AnyObject? { get }
+  var autoAssetType: NSString? { get }
 }
 
+// UAFAssetSetSubscription declares copy properties, but its three-argument
+// initializer passes nil for expires: and the designated initializer stores
+// strong references. Snapshot nested inputs before handing them to Apple
 @objc private protocol SubscriptionValuesContract {
-  var name: AnyObject? { get }
-  var assetSets: AnyObject? { get }
-  var usageAliases: AnyObject? { get }
-  var expiration: AnyObject? { get }
+  var name: NSString? { get }
+  var assetSets: NSDictionary? { get }
+  var usageAliases: NSDictionary? { get }
+  var expiration: NSDate? { get }
 }
 
-@objc private protocol SubscriptionContract {
+@objc protocol SubscriptionContract {
   @objc(initWithName:assetSets:usageAliases:) func initialize(
     _ name: NSString, sets: NSDictionary, aliases: NSDictionary
   ) -> AnyObject?
@@ -60,33 +67,40 @@ enum BridgeContract: String {
   ) -> ObjCBool
 }
 
+// UAFXPCProxyServiceInterface builds the UAFXPCProxyService class allowlists
+// The service methods are oneway; their blocks carry the actual replies
 @objc private protocol ServiceInterfaceContract {
-  static func defaultInterface() -> AnyObject?
+  static func defaultInterface() -> NSXPCInterface?
 }
 
-@objc private protocol OperationReceiverContract {
+@objc protocol OperationReceiverContract {
   @objc(operationWithConfig:completion:) func operation(
     _ configuration: NSDictionary, completion: @escaping BridgeCompletion)
 }
 
-@objc private protocol DiagnosticReceiverContract {
-  @objc(diagnosticInformation:) func diagnostic(
-    _ completion: @escaping @convention(block) (NSString?, NSError?) -> Void)
+typealias BridgeDiagnosticCompletion = @convention(block) (NSString?, NSError?) -> Void
+
+@objc protocol DiagnosticReceiverContract {
+  @objc(diagnosticInformation:) func diagnostic(_ completion: @escaping BridgeDiagnosticCompletion)
 }
 
-@objc private protocol MessageSignatureContract {
+@objc protocol MessageSignatureContract {
   @objc(methodSignatureForSelector:) func signature(_ selector: Selector) -> AnyObject?
 }
 
+// MobileAssetDaemon: +[DownloadManager(Pallas) pallasConfigurationForAssetType:]
+// returns MAPallasConfiguration, with strings rather than NSUUID and NSURL
 @objc private protocol CatalogConfigurationContract {
   @objc(pallasConfigurationForAssetType:) static func configuration(_ type: NSString) -> AnyObject?
 }
 
 @objc private protocol CatalogConfigurationValuesContract {
-  var uuid: AnyObject? { get }
-  var url: AnyObject? { get }
+  var uuid: NSString? { get }
+  var url: NSString? { get }
 }
 
+// UAFAutoAssetManager locks the latest instance and ends the lock before
+// returning MobileAsset's MAAutoAssetSetStatus. Unlock errors matter too
 @objc private protocol AutoAssetManagerContract {
   @objc(latestStatusForClients:error:) static func status(
     _ name: NSString, error: AutoreleasingUnsafeMutablePointer<AnyObject?>
@@ -94,9 +108,10 @@ enum BridgeContract: String {
 }
 
 @objc private protocol AssetSetStatusObjectsContract {
-  var latestDownloadedAtomicInstance: AnyObject? { get }
-  var configuredAssetEntries: AnyObject? { get }
-  var latestDowloadedAtomicInstanceEntries: AnyObject? { get }
+  var latestDownloadedAtomicInstance: NSString? { get }
+  var configuredAssetEntries: NSArray? { get }
+  // Apple's "Dowloaded" getter returns MAAutoAssetSetAtomicEntry objects
+  var latestDowloadedAtomicInstanceEntries: NSArray? { get }
 }
 
 @objc private protocol AssetSetStatusScalarsContract {
@@ -106,14 +121,15 @@ enum BridgeContract: String {
 }
 
 @objc private protocol DownloadedEntryContract {
-  var assetID: AnyObject? { get }
+  var assetID: NSString? { get }
   var fullAssetSelector: AnyObject? { get }
 }
 
+// MAAutoAssetSetAtomicEntry.fullAssetSelector is an MAAutoAssetSelector
 @objc private protocol AutoAssetSelectorContract {
-  var assetType: AnyObject? { get }
-  var assetSpecifier: AnyObject? { get }
-  var assetVersion: AnyObject? { get }
+  var assetType: NSString? { get }
+  var assetSpecifier: NSString? { get }
+  var assetVersion: NSString? { get }
 }
 
 // Swift cannot declare alloc or the XPC oneway qualifier

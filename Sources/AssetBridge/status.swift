@@ -32,8 +32,7 @@ public func bridgeLocalStatus(
     bridgeSetError(error, "Local status requires a nonempty asset set name")
     return nil
   }
-  guard paredAssetRuntimeIsAvailable(), let type = NSClassFromString("UAFAutoAssetManager"),
-    hasMethod(type, "latestStatusForClients:error:", .autoAssetManager)
+  guard paredAssetRuntimeIsAvailable(), let type = NSClassFromString("UAFAutoAssetManager")
   else {
     bridgeSetError(error, "Local asset status interface is unavailable")
     return nil

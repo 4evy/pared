@@ -1,7 +1,9 @@
 import Foundation
 import ObjectiveC
 
-// Operation-specific payloads keep required fields together until serialization
+// -[UAFXPCService operationWithConfig:completion:] reads Subscriptions as
+// native objects for Subscribe and names for Unsubscribe. Leave the optional
+// SubscriptionUser unset so the service selects the caller's user
 enum BridgeConfiguration {
   case reset(names: NSArray)
   case subscribe(subscriber: NSString, subscriptions: [ParedAssetSubscription])

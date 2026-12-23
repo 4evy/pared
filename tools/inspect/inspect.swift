@@ -152,7 +152,9 @@ private func inspectAssetSets(_ types: [String: String]) -> [String: Any] {
     let usages = paredUsageTypesForSet(name)
     let manager = usages == nil ? nil : bridgeConfigurationManager()
     let configuration = bridgeAssetSetWithManager(manager, name as NSString)
-    let available = hasMethod(configuration, "usageValues", .assetSetUsage)
+    let available = bridgeHasMethod(
+      configuration, NSSelectorFromString(BridgeObjectGetter.usageValues.rawValue),
+      contract(.assetSetUsage))
     let restrictions = available ? configuration.flatMap { objectValue($0, .usageValues) } : nil
     result[name] = [
       "catalogType": type, "runtimeType": paredAssetTypeForSet(name) as Any? ?? NSNull(),
@@ -351,6 +353,7 @@ private enum InspectUAF {
       let versions = paredProcessVersions()
       var processError: NSError?
       let parent = paredInspectProcess(getppid(), &processError)
+      let diagnostic = paredDiagnosticServiceInterface()
       var report: [String: Any] = [
         "os": ProcessInfo.processInfo.operatingSystemVersionString, "architecture": architecture,
         "methods": inspectClasses(.methods, methods),
@@ -358,7 +361,7 @@ private enum InspectUAF {
         "properties": inspectClasses(.properties, properties), "frameworkImages": frameworkImages(),
         "catalogConfigurations": configurations,
         "forwardingReceivers": inspectForwardingReceivers(),
-        "bridgeDiagnosticInterfaceAvailable": paredDiagnosticServiceInterface() != nil,
+        "bridgeDiagnosticInterfaceAvailable": diagnostic != nil,
         "processAPI": [
           "observedProcessCount": versions.count, "parentIdentityAvailable": parent != nil,
           "parentVersionMatches": parent.map { versions[$0.pid] == $0.version } == true,
@@ -373,10 +376,24 @@ private enum InspectUAF {
         }
         report["publishedCatalog"] = try await inspectPublishedCatalog(arguments[3])
       }
+      // Inspect the wire contract without requesting sensitive diagnostics
+      // For actual service access see diagnosticError in models inventory
+      if let diagnostic {
+        let selector = BridgeForwardedMethod.diagnostic.selector
+        let method = protocol_getMethodDescription(diagnostic.protocol, selector, true, true)
+        report["diagnosticXPC"] = [
+          "protocol": String(cString: protocol_getName(diagnostic.protocol)),
+          "diagnosticEncoding": String(cString: method.types!),
+          "informationClasses": classNames(
+            diagnostic.classes(for: selector, argumentIndex: 0, ofReply: true)),
+          "errorClasses": classNames(
+            diagnostic.classes(for: selector, argumentIndex: 1, ofReply: true)),
+        ]
+      }
       let interface = paredServiceInterface()
       report["bridgeInterfaceAvailable"] = interface != nil
       if let interface {
-        let operation = NSSelectorFromString("operationWithConfig:completion:")
+        let operation = BridgeForwardedMethod.operation.selector
         let method = protocol_getMethodDescription(interface.protocol, operation, true, true)
         report["xpc"] = [
           "protocol": String(cString: protocol_getName(interface.protocol)),

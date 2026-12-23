@@ -6,8 +6,9 @@ private final class BridgeServiceConnection {
 
   init(interface: NSXPCInterface, errorHandler: @escaping @Sendable (Error) -> Void) {
     self.errorHandler = errorHandler
-    // Use the per-user UAF interface on 27.3 and later. Select it before
-    // sending anything: an interrupted operation must never be replayed
+    // UAFXPCConnection.getUserServiceXPCEndpoint returns kDefaultUAFServiceName,
+    // not the subscription endpoint preferred by selectXPCEndpoint
+    // Choose before sending; never replay an interrupted operation
     let service: String
     if #available(macOS 27.3, *) {
       service = "com.apple.siri.uaf.service"

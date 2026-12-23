@@ -1,6 +1,8 @@
 import Darwin
 import Foundation
 
+// libMobileGestalt's MGCopyAnswer takes one CFString key and returns a +1
+// CF object. Only accept strings for the four nonunique catalog fields below
 private typealias GestaltAnswer = @convention(c) (NSString) -> Unmanaged<AnyObject>?
 
 private enum GestaltKey: String {

@@ -92,10 +92,6 @@ func bridgeInstancesHaveDeclaredMethods(_ type: AnyClass?, _ contract: Protocol)
   declaredMethodsMatch(type, contract, true)
 }
 
-func hasMethod(_ object: AnyObject?, _ selector: String, _ name: BridgeContract) -> Bool {
-  bridgeHasMethod(object, NSSelectorFromString(selector), contract(name))
-}
-
 func hasMethods(_ object: AnyObject?, _ name: BridgeContract) -> Bool {
   bridgeHasDeclaredMethods(object, contract(name))
 }
@@ -128,7 +124,7 @@ func objectValue(_ object: AnyObject, _ name: String) -> AnyObject? {
 }
 
 func objectValue(_ object: AnyObject, _ query: BridgeStringQuery, _ value: NSString) -> AnyObject? {
-  let selector = NSSelectorFromString(query.rawValue)
+  let selector = query.selector
   guard let implementation = implementation(object, selector, query.contractName) else {
     return nil
   }
@@ -138,7 +134,7 @@ func objectValue(_ object: AnyObject, _ query: BridgeStringQuery, _ value: NSStr
 }
 
 func aliasValue(_ manager: AnyObject, _ alias: NSString, _ value: NSString) -> AnyObject? {
-  let selector = NSSelectorFromString("getAssetSetUsagesForUsageAlias:usageAliasValue:")
+  let selector = #selector(ConfigurationManagerContract.usages(_:value:))
   guard let implementation = implementation(manager, selector, .configurationManager)
   else { return nil }
   typealias Call = @convention(c) (AnyObject, Selector, NSString, NSString) -> Unmanaged<AnyObject>?
@@ -157,7 +153,7 @@ func initializeSubscription(
   guard
     let allocated = unsafeBitCast(allocateImplementation, to: Allocate.self)(type, allocate)
   else { return nil }
-  let selector = NSSelectorFromString("initWithName:assetSets:usageAliases:")
+  let selector = #selector(SubscriptionContract.initialize(_:sets:aliases:))
   typealias Initialize =
     @convention(c) (AnyObject, Selector, NSString, NSDictionary, NSDictionary) -> Unmanaged<
       AnyObject
@@ -178,7 +174,7 @@ func initializeSubscription(
 func validateSubscription(_ object: AnyObject, _ manager: AnyObject, _ error: inout AnyObject?)
   -> Bool
 {
-  let selector = NSSelectorFromString("isValid:error:")
+  let selector = #selector(SubscriptionContract.valid(_:error:))
   guard let implementation = implementation(object, selector, .subscription) else {
     error = NSError(
       domain: "org.pared", code: 69,
@@ -198,7 +194,7 @@ func latestStatus(_ type: AnyClass, _ name: NSString, _ error: inout AnyObject?)
   guard let implementation = implementation(type, selector, .autoAssetManager) else {
     error = NSError(
       domain: "org.pared", code: 69,
-      userInfo: [NSLocalizedDescriptionKey: "Local status ABI changed"])
+      userInfo: [NSLocalizedDescriptionKey: "Local asset status interface is unavailable"])
     return nil
   }
   typealias Call =
@@ -231,8 +227,10 @@ enum BridgeForwardedMethod {
   case operation, diagnostic
 
   var selector: Selector {
-    NSSelectorFromString(
-      self == .operation ? "operationWithConfig:completion:" : "diagnosticInformation:")
+    switch self {
+    case .operation: #selector(OperationReceiverContract.operation(_:completion:))
+    case .diagnostic: #selector(DiagnosticReceiverContract.diagnostic(_:))
+    }
   }
 
   var serviceContract: BridgeContract {
@@ -251,7 +249,7 @@ func bridgeMessageDispatcher(_ object: NSObject, _ method: BridgeForwardedMethod
   -> UnsafeMutableRawPointer?
 {
   let selector = method.selector
-  let query = NSSelectorFromString("methodSignatureForSelector:")
+  let query = #selector(MessageSignatureContract.signature(_:))
   guard let implementation = implementation(object, query, .messageSignature),
     let signatureClass = NSClassFromString("NSMethodSignature")
   else { return nil }
@@ -282,9 +280,7 @@ func sendConfiguration(
   }
   typealias Send = @convention(c) (AnyObject, Selector, NSDictionary, BridgeCompletion) -> Void
   let send = unsafeBitCast(dispatcher, to: Send.self)
-  send(
-    proxy, NSSelectorFromString("operationWithConfig:completion:"), configuration.dictionary,
-    completion)
+  send(proxy, BridgeForwardedMethod.operation.selector, configuration.dictionary, completion)
   return true
 }
 

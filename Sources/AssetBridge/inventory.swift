@@ -1,6 +1,8 @@
 import Foundation
 
-/// Preserves Apple's diagnostic interface and its oneway reply signature
+/// Checks the diagnostic signature and reply classes, not service access
+/// The per-user proxy can expose diagnosticInformation: but reject the call
+/// with SiriAssetUtilities error 6000. The system service checks code signing
 public func paredDiagnosticServiceInterface() -> NSXPCInterface? {
   bridgeServiceInterface(.diagnostic, replyClasses: [[NSString.self], [NSError.self]])
 }
@@ -28,8 +30,7 @@ public func paredDiagnosticAssets(
           userInfo: [NSLocalizedDescriptionKey: "The diagnostic receiver ABI is unavailable"])))
     return
   }
-  typealias Completion = @convention(block) (NSString?, NSError?) -> Void
-  let reply: Completion = { information, error in
+  let reply: BridgeDiagnosticCompletion = { information, error in
     if let error {
       completion(.failure(error))
       return
@@ -58,7 +59,7 @@ public func paredDiagnosticAssets(
             userInfo: [NSLocalizedDescriptionKey: "Unsupported asset diagnostic record"])))
     }
   }
-  typealias Send = @convention(c) (AnyObject, Selector, Completion) -> Void
+  typealias Send = @convention(c) (AnyObject, Selector, BridgeDiagnosticCompletion) -> Void
   let send = unsafeBitCast(dispatcher, to: Send.self)
-  send(proxy, NSSelectorFromString("diagnosticInformation:"), reply)
+  send(proxy, BridgeForwardedMethod.diagnostic.selector, reply)
 }

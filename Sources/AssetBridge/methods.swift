@@ -31,9 +31,16 @@ enum BridgeObjectGetter: String {
   }
 }
 
-enum BridgeStringQuery: String {
-  case assetSet = "getAssetSet:"
-  case catalogConfiguration = "pallasConfigurationForAssetType:"
+enum BridgeStringQuery {
+  case assetSet, catalogConfiguration
+
+  var selector: Selector {
+    switch self {
+    case .assetSet: #selector(ConfigurationManagerContract.assetSet(_:))
+    // Swift cannot form #selector for a static protocol requirement
+    case .catalogConfiguration: NSSelectorFromString("pallasConfigurationForAssetType:")
+    }
+  }
 
   var contractName: BridgeContract {
     switch self {

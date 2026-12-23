@@ -1,8 +1,9 @@
 import Foundation
 
-// XPC_MDM_PublicProtocol declares ordinary void v32@0:8@16@?24 and carries
-// property-list objects, so it needs no UAF subscription-class allowlist
+// mdmclient's XPC_MDM_PublicProtocol uses ordinary void (v32@0:8@16@?24),
+// not UAF's oneway void. GetProfileList exchanges property-list dictionaries
 @objc private protocol MDMProfileQuery {
+  @objc(publicRequest:reply:)
   func publicRequest(_ request: NSDictionary, reply: @escaping (NSDictionary) -> Void)
 }
 
