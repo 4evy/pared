@@ -7,7 +7,7 @@ let package = Package(
   products: [.executable(name: "ParedApp", targets: ["ParedApp"])],
   dependencies: [
     .package(name: "pared", path: ".."),
-    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
   ],
   targets: [
     .executableTarget(

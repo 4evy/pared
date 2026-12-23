@@ -6,23 +6,24 @@
     "prepare-options": "node docs/site/scripts/prepare-options.mjs",
     "dev": "npm run prepare-options && vite --host 127.0.0.1",
     "build": "npm run prepare-options && vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit --runExternalCode",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
-    "@lucide/svelte": "1.52.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "@tailwindcss/vite": "^4.3.3",
+    "@lucide/svelte": "1.96.0",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
     "mode-watcher": "^1.1.0",
-    "runed": "^0.37.1",
-    "simple-icons": "16.34.0",
-    "svelte": "^5.57.1",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.3.0"
+    "runed": "^0.38.0",
+    "simple-icons": "16.41.0",
+    "svelte": "^5.63.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.5"
   },
   "devDependencies": {
-    "@types/node": "^26.6.2",
-    "svelte-check": "^4.7.6",
-    "typescript": "^6.0.3"
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@types/node": "^26.6.12",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2"
   }
 }

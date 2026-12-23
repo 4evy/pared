@@ -1,7 +1,7 @@
 {
   lib,
   buildNpmPackage,
-  nodejs_24,
+  nodejs_26,
   optionsJSON,
   revision ? "master",
 }:
@@ -22,8 +22,8 @@ buildNpmPackage {
       (lib.fileset.difference ./site/public (lib.fileset.maybeMissing ./site/public/options.json))
     ];
   };
-  nodejs = nodejs_24;
-  npmDepsHash = "sha256-1RNQtlRcPGLMyT7sfk5GNhUrIf2ee2INcguY5cKQ5FM=";
+  nodejs = nodejs_26;
+  npmDepsHash = "sha256-zEMG9GNlteDgT9CvjGisvg0d9Rvdsvuzli/HEcqzm58=";
   env.PARED_REVISION = revision;
   env.PARED_OPTIONS_JSON = "${optionsJSON}/share/doc/nixos/options.json";
   preBuild = "npm run check";

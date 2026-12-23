@@ -12,6 +12,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "svelte", "vite/client"]
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": [
     "docs/site/src/**/*.ts",
     "docs/site/src/**/*.svelte",

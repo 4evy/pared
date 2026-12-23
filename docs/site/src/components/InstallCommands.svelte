@@ -87,7 +87,7 @@ onDestroy(() => clearTimeout(resetTimer));
         {/if}
       </button>
     </div>
-    <p role="status" class:sr-only={copyState !== 'error'}>
+    <p role="status" class={{ 'sr-only': copyState !== 'error' }}>
       {#if copyState === 'error'}
         Copy failed. Select and copy the command manually.
       {:else if copyState === 'copied'}
