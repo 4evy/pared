@@ -44,30 +44,17 @@ struct Policy: Codable, Equatable {
   }
 
   static func load(_ url: URL, explicit: Bool, catalog: Catalog) throws -> Policy {
-    if !explicit {
-      var candidate = url
-      while true {
-        do {
-          // Unlike fileExists, this preserves denied access and dangling links
-          _ = try FileManager.default.attributesOfItem(atPath: candidate.path)
-          if candidate == url { break }
-          // A missing policy behind a broken directory link is not a new policy
-          var isDirectory: ObjCBool = false
-          guard FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
-            isDirectory.boolValue
-          else { throw CLIError("Policy directory is unavailable: \(candidate.path)") }
-          return Policy()
-        } catch {
-          let fileError = error as NSError
-          let underlying = fileError.userInfo[NSUnderlyingErrorKey] as? NSError
-          guard candidate.path != "/", fileError.domain == NSCocoaErrorDomain,
-            fileError.code == NSFileReadNoSuchFileError,
-            underlying == nil
-              || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOENT))
-          else { throw error }
-          candidate = candidate.deletingLastPathComponent()
-        }
+    if !explicit, try itemType(url) == nil {
+      var parent = url.deletingLastPathComponent()
+      while parent.path != "/", try itemType(parent) == nil {
+        parent.deleteLastPathComponent()
       }
+      // A missing policy behind a broken directory link is not a new policy
+      var isDirectory: ObjCBool = false
+      guard FileManager.default.fileExists(atPath: parent.path, isDirectory: &isDirectory),
+        isDirectory.boolValue
+      else { throw CLIError("Policy directory is unavailable: \(parent.path)") }
+      return Policy()
     }
     let policy = try JSONDecoder().decode(Policy.self, from: Data(contentsOf: url))
     try policy.validate(catalog)

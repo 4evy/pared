@@ -29,16 +29,16 @@ enum WizardInstallation {
         ? Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/pared")
         : runningExecutable).resolvingSymlinksInPath()
       let sourceBundle = Bundle.module.bundleURL.resolvingSymlinksInPath()
-      guard try itemType(sourceExecutable) == .typeRegular,
+      guard try itemType(sourceExecutable) == .regular,
         files.isExecutableFile(atPath: sourceExecutable.path)
       else {
         throw CLIError("Standalone CLI missing or not executable: \(sourceExecutable.path)")
       }
-      guard try itemType(sourceBundle) == .typeDirectory else {
+      guard try itemType(sourceBundle) == .directory else {
         throw CLIError("Missing Pared resource bundle: \(sourceBundle.path)")
       }
       if sourceExecutable == installedExecutable.resolvingSymlinksInPath(),
-        try itemType(command) == .typeSymbolicLink
+        try itemType(command) == .symbolicLink
       {
         return command
       }
@@ -162,7 +162,7 @@ enum WizardInstallation {
     do {
       let target = try writableProfileTarget(profile)
       let type = try itemType(target)
-      guard type == nil || type == .typeRegular else {
+      guard type == nil || type == .regular else {
         throw CLIError("Shell configuration is not a regular file: \(profile.path)")
       }
       let existing = type == nil ? Data() : try Data(contentsOf: target)
@@ -187,20 +187,9 @@ enum WizardInstallation {
     }
   }
 
-  private static func itemType(_ url: URL) throws -> FileAttributeType? {
-    do {
-      return try FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType
-    } catch let error as NSError {
-      if error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
-        return nil
-      }
-      throw error
-    }
-  }
-
   private static func validateCommand(_ command: URL, target: URL) throws {
     guard let type = try itemType(command) else { return }
-    guard type == .typeSymbolicLink,
+    guard type == .symbolicLink,
       try FileManager.default.destinationOfSymbolicLink(atPath: command.path) == target.path
     else {
       throw CLIError("Refusing to replace \(command.path): it belongs to another installation")
@@ -209,8 +198,8 @@ enum WizardInstallation {
 
   private static func validateInstallation(_ destination: URL) throws {
     guard let type = try itemType(destination) else { return }
-    guard type == .typeDirectory,
-      try itemType(destination.appendingPathComponent(markerName)) == .typeRegular
+    guard type == .directory,
+      try itemType(destination.appendingPathComponent(markerName)) == .regular
     else {
       throw CLIError(
         "Refusing to replace \(destination.path): the Pared installer doesn't manage it")
@@ -244,7 +233,7 @@ enum WizardInstallation {
       guard target.path != "/nix/store", !target.path.hasPrefix("/nix/store/") else {
         throw CLIError("Refusing to edit shell configuration in the Nix store: \(profile.path)")
       }
-      if try itemType(target) != .typeSymbolicLink { return target }
+      if try itemType(target) != .symbolicLink { return target }
       let link = try FileManager.default.destinationOfSymbolicLink(atPath: target.path)
       target = URL(fileURLWithPath: link, relativeTo: parent).absoluteURL.standardizedFileURL
     }

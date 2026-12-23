@@ -1,5 +1,4 @@
 import AssetBridge
-import Darwin
 import Foundation
 
 // One diagnostic request per observation batch, including failed requests
@@ -33,11 +32,12 @@ final class ModelBrokerInventory {
   // A missing candidate, extra entry, symlink, or concurrent mutation rejects
   // it
   func entries(in directory: URL) -> [String]? {
-    var metadata = stat()
-    if lstat(directory.path, &metadata) != 0, errno == ENOENT {
-      listings[directory.path] = []
-      return []
-    }
+    do {
+      if try itemType(directory) == nil {
+        listings[directory.path] = []
+        return []
+      }
+    } catch { return nil }
     guard let assets,
       let rootBefore = ModelDirectoryObservation(directory.path), rootBefore.count == 1
     else {
@@ -47,29 +47,22 @@ final class ModelBrokerInventory {
     guard let before = ModelDirectoryObservation(purpose.path) else { return nil }
     let prefix = purpose.path + "/"
     var names = Set<String>()
-    let locations = assets.map(\.location)
-    for path in locations where path.hasPrefix(prefix) {
-      let suffix = String(path.dropFirst(prefix.count))
+    for path in assets.lazy.map(\.location) where path.hasPrefix(prefix) {
+      let suffix = path.dropFirst(prefix.count)
       let parts = suffix.split(separator: "/", omittingEmptySubsequences: false)
       guard parts.count == 2, [".AssetData", "AssetData"].contains(parts[1]),
         parts[0].hasSuffix(".asset"), parts[0] != ".asset",
         !parts[0].contains("\0")
       else { continue }
       let name = String(parts[0])
-      var metadata = stat()
-      guard lstat(purpose.appendingPathComponent(name).path, &metadata) == 0,
-        metadata.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR)
-      else { continue }
+      guard (try? itemType(purpose.appendingPathComponent(name))) == .directory else { continue }
       names.insert(name)
     }
     // The catalog name follows the type directory, but its existence and file
     // kind must be observed rather than assumed from Apple's usual layout
     let catalog = directory.lastPathComponent + ".xml"
     for name in [catalog, catalog + ".purged"] {
-      metadata = stat()
-      if lstat(purpose.appendingPathComponent(name).path, &metadata) == 0,
-        metadata.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG)
-      {
+      if (try? itemType(purpose.appendingPathComponent(name))) == .regular {
         names.insert(name)
       }
     }

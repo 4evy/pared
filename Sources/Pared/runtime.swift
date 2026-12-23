@@ -1,4 +1,14 @@
 import Foundation
+import System
+
+// Inspect the link itself, including dangling links. Only ENOENT means absent
+func itemType(_ url: URL) throws(Errno) -> FileType? {
+  do {
+    return try FilePath(url.path).stat(followTargetSymlink: false).type
+  } catch .noSuchFileOrDirectory {
+    return nil
+  }
+}
 
 // Use the same exit codes for immediate failures and asynchronous XPC replies
 enum ExitStatus: Int32 {

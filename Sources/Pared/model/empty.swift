@@ -1,29 +1,25 @@
 import Darwin
 import Foundation
+import System
 
 struct ModelDirectoryObservation: Equatable {
   let count: UInt32
   private let metadata: Metadata
 
   private struct Metadata: Equatable {
-    let device: dev_t
-    let inode: ino_t
-    let modifiedSeconds: Int
-    let modifiedNanoseconds: Int
-    let changedSeconds: Int
-    let changedNanoseconds: Int
+    let device: DeviceID
+    let inode: Inode
+    let modified: Duration
+    let changed: Duration
 
     init?(_ path: String) {
-      var metadata = stat()
-      guard lstat(path, &metadata) == 0,
-        metadata.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR)
+      guard let metadata = try? FilePath(path).stat(followTargetSymlink: false),
+        metadata.type == .directory
       else { return nil }
-      device = metadata.st_dev
-      inode = metadata.st_ino
-      modifiedSeconds = metadata.st_mtimespec.tv_sec
-      modifiedNanoseconds = metadata.st_mtimespec.tv_nsec
-      changedSeconds = metadata.st_ctimespec.tv_sec
-      changedNanoseconds = metadata.st_ctimespec.tv_nsec
+      device = metadata.deviceID
+      inode = metadata.inode
+      modified = .seconds(metadata.st_mtim.tv_sec) + .nanoseconds(metadata.st_mtim.tv_nsec)
+      changed = .seconds(metadata.st_ctim.tv_sec) + .nanoseconds(metadata.st_ctim.tv_nsec)
     }
   }
 
