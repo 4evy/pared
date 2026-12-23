@@ -90,6 +90,24 @@
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
       }
+    },
+    {
+      "identity" : "swift-timeout",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swhitty/swift-timeout",
+      "state" : {
+        "revision" : "4efb73b593d5553b90766d531db701ecf2306237",
+        "version" : "0.4.1"
+      }
+    },
+    {
+      "identity" : "terminal-ansi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/juri/terminal-ansi",
+      "state" : {
+        "revision" : "f36fbc936f6bb098219c5d7ae325dff55bbe8ec2",
+        "version" : "0.4.0"
+      }
     }
   ],
   "version" : 3

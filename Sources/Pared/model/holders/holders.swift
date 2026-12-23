@@ -3,6 +3,7 @@ import AppKit
 import AssetBridge
 import Foundation
 import Subprocess
+import Timeout
 
 struct ModelHolder: Codable, Identifiable, Sendable {
   let pid: Int32
@@ -25,8 +26,9 @@ struct ModelHolder: Codable, Identifiable, Sendable {
 func modelHolders(_ assets: [ModelAssetSet]) async throws -> [ModelHolder] {
   guard !assets.isEmpty else { return [] }
   let versionsBeforeInspection = paredProcessVersions()
-  let output = try await withThrowingTaskGroup(of: String.self) { group in
-    group.addTask {
+  let output: String
+  do {
+    output = try await withThrowingTimeout(seconds: 10) {
       let result = try await Subprocess.run(
         .path("/usr/sbin/lsof"),
         arguments: ["-nP", "-F0pcufn"],
@@ -36,12 +38,8 @@ func modelHolders(_ assets: [ModelAssetSet]) async throws -> [ModelHolder] {
       }
       return result.standardOutput
     }
-    group.addTask {
-      try await Task.sleep(for: .seconds(10))
-      throw CLIError("Inspecting open model files timed out; no apps were selected")
-    }
-    defer { group.cancelAll() }
-    return try await group.next()!
+  } catch is TimeoutError {
+    throw CLIError("Inspecting open model files timed out; no apps were selected")
   }
   let paths = assets.map { asset in
     (

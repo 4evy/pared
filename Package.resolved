@@ -1,5 +1,5 @@
 {
-  "originHash" : "6ffb5bbe9ea6649412860c35829c91208131d5012785db5f6a71401b5ba295a7",
+  "originHash" : "aac7e75cba29e135014ce7a6bdce00472d9fe0ca7d9eb51d783d4b996c71acb3",
   "pins" : [
     {
       "identity" : "noora",
@@ -80,6 +80,24 @@
       "state" : {
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
+      }
+    },
+    {
+      "identity" : "swift-timeout",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swhitty/swift-timeout",
+      "state" : {
+        "revision" : "4efb73b593d5553b90766d531db701ecf2306237",
+        "version" : "0.4.1"
+      }
+    },
+    {
+      "identity" : "terminal-ansi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/juri/terminal-ansi",
+      "state" : {
+        "revision" : "f36fbc936f6bb098219c5d7ae325dff55bbe8ec2",
+        "version" : "0.4.0"
       }
     }
   ],

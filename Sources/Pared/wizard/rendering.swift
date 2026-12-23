@@ -1,6 +1,8 @@
 import Foundation
 import Noora
 import Synchronization
+import enum TerminalANSI.ANSIControlCode
+import enum TerminalANSI.ANSIString
 
 enum WizardStyle {
   // The user's terminal theme supplies contrast for ordinary text; reserve the
@@ -30,59 +32,33 @@ enum WizardStyle {
     yesOrNoChoicePromptPositiveText: YesNoAnswerContent(fullText: "Yes", character: "y"),
     yesOrNoChoicePromptNegativeText: YesNoAnswerContent(fullText: "No", character: "n"))
 
-  private static var styling: Regex<Substring> {
-    #/\x1B\[[0-?]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/#
-  }
-
-  static func plain(_ text: String) -> String {
-    text.replacing(styling, with: "")
-  }
-
   static var contentWidth: Int {
     max(12, min(74, (Terminal(signalBehavior: .none).size()?.columns ?? 80) - 4))
   }
 
-  // Wrap words while retaining zero-width styling sequences and wide glyphs
   static func wrap(_ text: String, width: Int) -> [String] {
-    let tokens = #/\x1B\[[0-?]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)|[^\s\x1B]+|[ \t]+/#
+    guard Terminal.isColored() else {
+      return ANSIString.wrapping(ANSIString.strippingANSISequences(text), width: width)
+        .components(separatedBy: "\n")
+    }
+    // TerminalANSI carries styles across soft breaks. Close and reopen them
+    // around the panel padding and borders, but never across explicit breaks
+    let reset = ANSIControlCode.setGraphicsRendition([.reset]).ansiCommand.message
     var result: [String] = []
     for source in text.components(separatedBy: "\n") {
-      var line = ""
-      var used = 0
+      let wrapped = ANSIString.wrapping(source, width: width)
+      guard wrapped.contains("\n") else {
+        result.append(wrapped + reset)
+        continue
+      }
       var styles = ""
-      func nextLine() {
-        result.append(line + "\u{1B}[0m")
-        line = styles
-        used = 0
-      }
-      for match in source.matches(of: tokens) {
-        let token = match.output
-        if token.hasPrefix("\u{1B}") {
-          line += token
-          if token == "\u{1B}[0m" { styles = "" } else { styles += token }
-          continue
-        }
-        let tokenWidth = token.displayWidth
-        if token.first?.isWhitespace == true {
-          if used + tokenWidth >= width { continue }
-        } else if used > 0 && used + tokenWidth > width {
-          nextLine()
-        }
-        if tokenWidth <= width {
-          line += token
-          used += tokenWidth
-        } else {
-          for character in token {
-            let characterWidth = character.displayWidth
-            if used + characterWidth > width { nextLine() }
-            line.append(character)
-            used += characterWidth
-          }
+      for line in wrapped.split(separator: "\n", omittingEmptySubsequences: false) {
+        result.append(styles + line + reset)
+        for match in line.matches(of: #/\x1B\[[0-9;]*m/#) {
+          if match.output == reset { styles = "" } else { styles += match.output }
         }
       }
-      result.append(line + "\u{1B}[0m")
     }
-    if !Terminal.isColored() { return result.map(plain) }
     return result
   }
 }
@@ -114,14 +90,14 @@ final class WizardRenderer: Rendering {
     previousLines.withLock { previousLines in
       let columns = max(1, terminal.size()?.columns ?? 80)
       let rows = previousLines.reduce(0) { count, line in
-        count + max(1, (WizardStyle.plain(line).displayWidth + columns - 1) / columns)
+        count + max(1, (ANSIString.terminalDisplayWidth(line) + columns - 1) / columns)
       }
       if rows > 0 {
-        for row in 0...rows {
-          standardPipeline.write(content: "\u{1B}[2K")
-          if row < rows { standardPipeline.write(content: "\u{1B}[1A") }
-        }
-        standardPipeline.write(content: "\u{1B}[1G")
+        let clear = ANSIControlCode.clearLine.ansiCommand.message
+        let up = ANSIControlCode.moveCursorUp(n: 1).ansiCommand.message
+        standardPipeline.write(
+          content: String(repeating: clear + up, count: rows) + clear
+            + ANSIControlCode.moveCursorToColumn(n: 1).ansiCommand.message)
       }
       let width = WizardStyle.contentWidth
       // Noora sets a background for the selected Yes/No answer; supply its text
@@ -136,16 +112,15 @@ final class WizardRenderer: Rendering {
         let horizontal = edge.formatted(theme: WizardStyle.theme, terminal: terminal)
         let vertical = side.formatted(theme: WizardStyle.theme, terminal: terminal)
         let focused = source.components(separatedBy: "\n").map { line in
-          let plain = WizardStyle.plain(line)
-          if plain.contains("❯") {
-            let text: TerminalText = "\(.primary(plain))"
+          if line.contains("❯") {
+            let text: TerminalText = "\(.primary(ANSIString.strippingANSISequences(line)))"
             return text.formatted(theme: WizardStyle.theme, terminal: terminal)
           }
           return line
         }.joined(separator: "\n")
         let content = WizardStyle.wrap(focused, width: width).map { line in
           let padding = String(
-            repeating: " ", count: max(0, width - WizardStyle.plain(line).displayWidth))
+            repeating: " ", count: max(0, width - ANSIString.terminalDisplayWidth(line)))
           return "\(vertical) \(line)\(padding) \(vertical)"
         }
         lines = ["╭\(horizontal)╮"] + content + ["╰\(horizontal)╯"]

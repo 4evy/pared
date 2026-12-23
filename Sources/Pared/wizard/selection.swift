@@ -1,6 +1,7 @@
 import Algorithms
 import Foundation
 import Noora
+import enum TerminalANSI.ANSIString
 
 // Keep letters available during search, including j and k
 // which Noora's multi-choice prompt otherwise reserves for navigation
@@ -31,10 +32,14 @@ func wizardSelectFeatures(options: [FeaturePresentation], ui: Noora) -> [String]
       searching
       ? "↑/↓ move · Space select · Esc clear · Enter review"
       : "↑/↓ move · Space select · / search · Enter review"
-    let overhead = WizardStyle.wrap((header + [footer]).joined(separator: "\n"), width: width).count
+    func rows(_ line: String) -> Int {
+      if line.utf8.count <= width { return 1 }
+      return 1 + ANSIString.wrapping(line, width: width).utf8.count { $0 == 0x0A }
+    }
+    let overhead = header.reduce(rows(footer)) { $0 + rows($1) }
     // Budget wrapped option rows as well as the panel and trailing newline
     let optionRows = filtered.lazy.map {
-      WizardStyle.wrap("  ❯ ◉ " + $0.wizardTitle, width: width).count
+      rows("  ❯ ◉ " + $0.wizardTitle)
     }.max() ?? 1
     let count = max(1, ((terminal.size()?.rows ?? 21) - overhead) / optionRows)
     let start = max(0, min(current - count / 2, filtered.count - count))

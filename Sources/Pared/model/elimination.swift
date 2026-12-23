@@ -1,6 +1,7 @@
 import Algorithms
 import Foundation
 import Subprocess
+import Timeout
 
 private struct ModelEliminationLog: Decodable {
   let processImagePath: String
@@ -76,29 +77,21 @@ func modelEliminationEvidence(since start: Date, assetTypes: Set<String>)
   let reply = Reply<ModelEliminationEvidence>()
   let task = Task.detached {
     do {
-      let output = try await withThrowingTaskGroup(of: String.self) { group in
-        group.addTask {
-          let format = DateFormatter()
-          format.locale = Locale(identifier: "en_US_POSIX")
-          format.dateFormat = "yyyy-MM-dd HH:mm:ss"
-          let result = try await Subprocess.run(
-            .path("/usr/bin/log"),
-            arguments: [
-              "show", "--start", format.string(from: start), "--style", "ndjson",
-              "--predicate",
-              "process == 'mobileassetd' AND category == 'AutoControl' AND (eventMessage CONTAINS '{_eliminateCompleteIfAllDone} [SUCCESS]' OR eventMessage CONTAINS '{_removeAllContentForEliminateTracker}')",
-            ], output: .string(limit: 8 * 1024 * 1024), error: .string(limit: 16 * 1024))
-          guard result.terminationStatus.isSuccess else {
-            throw CLIError("Asset daemon completion logs are unavailable")
-          }
-          return result.standardOutput
+      let output = try await withThrowingTimeout(seconds: 8) {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let result = try await Subprocess.run(
+          .path("/usr/bin/log"),
+          arguments: [
+            "show", "--start", format.string(from: start), "--style", "ndjson",
+            "--predicate",
+            "process == 'mobileassetd' AND category == 'AutoControl' AND (eventMessage CONTAINS '{_eliminateCompleteIfAllDone} [SUCCESS]' OR eventMessage CONTAINS '{_removeAllContentForEliminateTracker}')",
+          ], output: .string(limit: 8 * 1024 * 1024), error: .string(limit: 16 * 1024))
+        guard result.terminationStatus.isSuccess else {
+          throw CLIError("Asset daemon completion logs are unavailable")
         }
-        group.addTask {
-          try await Task.sleep(for: .seconds(8))
-          throw CLIError("Reading asset daemon completion logs timed out")
-        }
-        defer { group.cancelAll() }
-        return try await group.next()!
+        return result.standardOutput
       }
       reply.finish(.parse(output, since: start, assetTypes: assetTypes))
     } catch {
